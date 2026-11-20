@@ -9,3 +9,6 @@
   Cache-Control: no-cache, must-revalidate
 /gupchats/index.html
   Cache-Control: no-cache, must-revalidate
+
+/gupmesh/*
+  Cache-Control: no-cache, must-revalidate
