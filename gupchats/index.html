@@ -1618,7 +1618,7 @@ function renderMenu(){
     +'<div class="sec">Also from Gupzy</div>'
     +'<div class="card" id="mGz"><div class="ic">▶️</div>Gupzy</div>'
     +'<div class="card" id="mMesh"><div class="ic">📡</div>Gupmesh (no internet)</div>'
-    +'<div id="gcMenuAd"><div class="ah">Sponsored</div><div class="gz-adhole"></div></div>';
+    +(window.AndroidAdBridge?'<div id="gcMenuAd"><div class="ah">Sponsored</div><div class="gz-adhole"></div></div>':'');  /* AdMob placeholder only inside the Android app, never on the web */
   gcBannerMount($('gcMenuAd'), function(){ return curTab===3 && !cur && $('stPg').classList.contains('hidden') && !document.querySelector('.sheetbg'); });
   $('mOut').onclick=signOut;
   $('mSet').onclick=openSettings;
