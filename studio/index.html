@@ -545,11 +545,43 @@ async function loadEarnings(){
 /* ---------- small ui helpers ---------- */
 function chart(vals){
   const W=300,H=120,mx=Math.max(1,...vals),n=vals.length;
-  const pts = vals.map((v,i)=>(8+i*(W-16)/(n-1)).toFixed(1)+','+(H-10-(v/mx)*(H-24)).toFixed(1)).join(' ');
+  const X=i=>8+i*(W-16)/Math.max(1,n-1), Y=v=>H-10-(v/mx)*(H-24);
+  const pts = vals.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
   let g=''; for(let i=0;i<4;i++){ const y=10+i*(H-24)/3; g+='<line x1="8" x2="'+(W-8)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="currentColor" opacity=".12"/>'; }
   const d=days(28), f=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:130px;color:var(--text)">'+g+'<polyline points="'+pts+'" fill="none" stroke="#06a7d6" stroke-width="2.4" stroke-linejoin="round"/></svg><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim)"><span>'+f(d[0])+'</span><span>'+f(d[27])+'</span></div>';
+  const dates = vals.map((v,i)=>d[d.length-n+i]);
+  return '<div class="stc" data-v="'+vals.join(',')+'" data-d="'+dates.join(',')+'" style="position:relative;touch-action:pan-y;cursor:crosshair">'
+    +'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:130px;color:var(--text);display:block">'+g
+    +'<polyline points="'+pts+'" fill="none" stroke="#06a7d6" stroke-width="2.4" stroke-linejoin="round"/>'
+    +'<line class="stcl" x1="0" x2="0" y1="6" y2="'+(H-10)+'" stroke="currentColor" stroke-dasharray="3 3" opacity=".4" style="display:none"/>'
+    +'<circle class="stcd" r="4.2" fill="#06a7d6" stroke="#fff" stroke-width="1.5" style="display:none"/></svg>'
+    +'<div class="stct" style="display:none;position:absolute;top:0;left:0;pointer-events:none;z-index:5;background:var(--card,var(--bg,#fff));color:var(--text);border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:7px 12px;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.18)"></div></div>'
+    +'<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim)"><span>'+f(d[0])+'</span><span>'+f(d[d.length-1])+'</span></div>';
 }
+/* touch / hover on any graph: dashed line + dot + "Nov 16, 2026: 1" label (like YouTube Studio) */
+(function(){
+  let active=null;
+  function show(box,ev){
+    const svg=box.querySelector('svg'), vals=box.dataset.v.split(',').map(Number), dts=box.dataset.d.split(',').map(Number), n=vals.length;
+    const W=300,H=120,mx=Math.max(1,...vals), ctm=svg.getScreenCTM(); if(!ctm) return;
+    const pt=svg.createSVGPoint(); pt.x=ev.clientX; pt.y=ev.clientY; const lp=pt.matrixTransform(ctm.inverse());
+    let i=Math.round((lp.x-8)/((W-16)/Math.max(1,n-1))); i=Math.max(0,Math.min(n-1,i));
+    const x=8+i*(W-16)/Math.max(1,n-1), y=H-10-(vals[i]/mx)*(H-24);
+    const ln=box.querySelector('.stcl'), dot=box.querySelector('.stcd'), tip=box.querySelector('.stct');
+    ln.setAttribute('x1',x); ln.setAttribute('x2',x); ln.style.display=''; dot.setAttribute('cx',x); dot.setAttribute('cy',y); dot.style.display='';
+    tip.textContent=new Date(dts[i]).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+': '+vals[i].toLocaleString();
+    tip.style.display='block';
+    const sp=svg.createSVGPoint(); sp.x=x; sp.y=y; const sc=sp.matrixTransform(ctm), br=box.getBoundingClientRect();
+    let left=sc.x-br.left-tip.offsetWidth/2; left=Math.max(0,Math.min(br.width-tip.offsetWidth,left));
+    let top=sc.y-br.top-tip.offsetHeight-12; if(top<0) top=sc.y-br.top+14;
+    tip.style.left=left+'px'; tip.style.top=top+'px';
+  }
+  function hide(box){ if(!box) return; ['.stcl','.stcd','.stct'].forEach(q=>{ const e=box.querySelector(q); if(e) e.style.display='none'; }); }
+  document.addEventListener('pointerdown',e=>{ const b=e.target.closest&&e.target.closest('.stc'); if(active&&active!==b) hide(active); active=b||null; if(b) show(b,e); },true);
+  document.addEventListener('pointermove',e=>{ const b=e.target.closest&&e.target.closest('.stc'); if(!b) return; if(e.pointerType==='mouse'||e.buttons||active===b){ if(active&&active!==b) hide(active); active=b; show(b,e); } },true);
+  document.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse'&&active){ hide(active); active=null; } },true);
+  document.addEventListener('scroll',()=>{ if(active){ hide(active); active=null; } },true);
+})();
 function metric(label,big,sub,vals,note){ return '<div class="st-card"><div class="st-k">'+label+'</div><div class="st-big">'+big+'</div><div class="st-sub">'+(sub||'')+'</div>'+(vals?'<div style="margin-top:8px">'+chart(vals)+'</div>':'')+(note?'<div class="st-sub" style="margin-top:6px">'+note+'</div>':'')+'</div>'; }
 function thumb(v){ return '<div class="st-th'+(v.kind==='short'?' s':'')+'" style="'+(v.thumbURL?'background-image:url(\''+E(v.thumbURL)+'\')':'')+'"></div>'; }
 const NOTE = 'Graph fills up day by day from the first day you open Studio.';
