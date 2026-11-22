@@ -1118,7 +1118,7 @@ async function loadStories(){
 function renderStrip(){
   var s=$('strip'); if(!me) return;
   var mine=storyGroup(me.uid);
-  var html='<div class="st" id="stMe"><div class="avw'+(mine?(hasUnseen(mine)?' ring':' ring seen'):'')+'">'+av(me.logo,me.name)+'<span class="plus" id="stPlus">+</span></div><div class="n">Your story</div></div>';
+  var html='<div class="st" id="stMe"><div class="avw'+(mine?(hasUnseen(mine)?' ring':' ring seen'):'')+'" data-pmu="'+esc(me.uid||'')+'">'+av(me.logo,me.name)+'<span class="plus" id="stPlus">+</span></div><div class="n">Your story</div></div>';
   var withS=friends.filter(function(f){ return storyGroup(f.uid); }).sort(function(a,b){ var ua=hasUnseen(storyGroup(a.uid)), ub=hasUnseen(storyGroup(b.uid)); return ua===ub?0:(ua?-1:1); });
   var fset={}; friends.forEach(function(f){ fset[f.uid]=1; });
   Object.keys(storyBy).forEach(function(u){ var g=storyBy[u]; if(u===me.uid||fset[u]||!g||!g.length) return; var l=g[g.length-1]; withS.push({uid:u,name:l.channelName||'User',logo:l.channelLogo||null}); });
@@ -1612,7 +1612,7 @@ async function renderNotifs(){
 /* ---------------- menu + settings ---------------- */
 function renderMenu(){
   $('menuBox').innerHTML =
-    '<div class="row" style="cursor:default">'+av(me.logo,me.name)+'<div class="rb"><div class="rn" style="font-weight:700;font-size:18px">'+esc(me.name)+'</div><div class="rs">'+(me.handle?'@'+esc(me.handle):'Gupzy account')+'</div></div></div><hr>'
+    '<div class="row" style="cursor:default"><div class="avw" data-pmu="'+esc(me.uid||'')+'">'+av(me.logo,me.name)+'</div><div class="rb"><div class="rn" style="font-weight:700;font-size:18px">'+esc(me.name)+'</div><div class="rs">'+(me.handle?'@'+esc(me.handle):'Gupzy account')+'</div></div></div><hr>'
     +'<div class="card" id="mSet"><div class="ic">⚙️</div>Settings &amp; privacy</div>'
     +'<div class="card" id="mOut"><div class="ic">↩️</div>Sign out</div><hr>'
     +'<div class="sec">Also from Gupzy</div>'
@@ -1663,7 +1663,7 @@ function openSettings(){
     '<div class="stTop"><button class="iconbtn" id="stBack" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><div class="t">Settings</div></div>'
    +'<div class="stHero"><div class="big" style="background:'+bgc+'">'+hero+'</div><div class="nm">'+esc(me.name)+'</div>'+(me.handle?'<div class="hd">@'+esc(me.handle)+'</div>':'')+'</div>'
    +'<div class="stSec">Accounts</div>'
-   +'<div class="stRow nocur"><div class="ic">'+av(me.logo,me.name)+'</div><div class="tx"><div class="tt">'+esc(me.name)+'</div><div class="ss">Signed in</div></div><div class="ck">✓</div></div>'
+   +'<div class="stRow nocur"><div class="ic"><div class="avw" data-pmu="'+esc(me.uid||'')+'">'+av(me.logo,me.name)+'</div></div><div class="tx"><div class="tt">'+esc(me.name)+'</div><div class="ss">Signed in</div></div><div class="ck">✓</div></div>'
    +row('stOut','↩️','Sign out','')
    +'<div class="stSec">Profile</div>'
    +row('stAct','🟢','Active status','<span id="stActS">'+(presHidden?'Off':'On')+'</span>','<label class="sw"><input type="checkbox" id="stOnl"'+(presHidden?'':' checked')+'><i></i></label>')
