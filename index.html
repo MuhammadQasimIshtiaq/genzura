@@ -325,6 +325,10 @@
   .profile-tabs{display:flex;border-bottom:1px solid var(--border);margin-top:8px;}
   .profile-tab{flex:1;text-align:center;padding:12px 0;font-size:14px;font-weight:600;color:var(--text-dim);cursor:pointer;border-bottom:2px solid transparent;}
   .profile-tab.active{color:var(--text);border-bottom-color:var(--text);}
+  #adminTabs{overflow-x:auto;scrollbar-width:none;max-width:100%;} #adminTabs::-webkit-scrollbar{display:none;} #adminTabs .profile-tab{flex:1 0 auto;padding:12px 14px;white-space:nowrap;}
+  /* phones: make all 5 admin tabs (incl. Promote) fit on screen; if still too narrow the row scrolls and the active tab is brought into view */
+  @media (max-width:600px){ #adminTabs .profile-tab{padding:12px 7px;font-size:12.5px;} }
+  @media (max-width:380px){ #adminTabs .profile-tab{padding:12px 4px;font-size:12px;} }
   .comment-row{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;}
   .comment-row .cr-thumb{width:64px;height:86px;border-radius:8px;object-fit:cover;background:var(--surface);flex-shrink:0;}
   .comment-row .cr-body{min-width:0;flex:1;}
@@ -1346,6 +1350,7 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
         <div class="pf-chips"><div class="cat-badge" id="profileCat">—</div><div id="profileBadgeRow"></div></div>
         <div class="pf-actions">
           <button class="pf-pill" id="pfEditPill">Edit profile</button>
+          <button class="pf-pill hidden" id="pfAdminPill"><svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/></svg>Admin Panel</button>
           <button class="pf-pill" id="pfSharePill"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>Share</button>
           <button class="pf-pill" id="pfEarnPill"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5a2.5 2.5 0 0 1 2.5-1.5h.5a2.5 2.5 0 0 1 0 5h-1a2.5 2.5 0 0 0 0 5H12a2.5 2.5 0 0 0 2.5-1.5"/></svg>Earn</button>
         </div>
@@ -1485,6 +1490,7 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
       <div class="sheet-item" id="shareChannelBtn"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg></div><div class="label">Share Channel</div></div>
       <div class="sheet-item" id="shareAppBtn"><div class="icon-circle"><img src="icon-192.png" alt="" style="width:26px;height:26px;border-radius:7px;object-fit:cover;"></div><div class="label">Share Gupzy</div></div>
       <div class="sheet-item" id="switchAccountBtn"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></div><div class="label">Switch Account</div></div>
+      <div class="sheet-item hidden" id="adminPanelBtn"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/></svg></div><div class="label">Admin Panel</div></div>
       <div class="sheet-item" id="permBtn"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div><div class="label">Permissions &amp; notifications</div></div>
       <div class="sheet-item" id="e2eeBackupBtn"><div class="icon-circle" style="font-size:18px">🔐</div><div class="label">Chat backup</div></div>
       <div class="sheet-item" id="e2eeRestoreBtn"><div class="icon-circle" style="font-size:18px">♻️</div><div class="label">Restore chat backup</div></div>
@@ -1498,7 +1504,38 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
     </div>
   </div>
 
-  
+  <!-- ================= ADMIN PANEL ================= -->
+  <div id="adminScreen" class="hidden" style="position:absolute;inset:0;background:var(--bg);z-index:99;overflow-y:auto;overflow-x:hidden;">
+    <div class="up-header">
+      <svg class="close-x" id="adminCloseBtn" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <h3>Admin Panel</h3><div style="width:24px;"></div>
+    </div>
+    <div class="profile-tabs" id="adminTabs">
+      <div class="profile-tab" data-atab="review">🛡 Review</div>
+      <div class="profile-tab" data-atab="appeals">⚖️ Appeals</div>
+      <div class="profile-tab active" data-atab="monetize">Monetization</div>
+      <div class="profile-tab" data-atab="creators">Creators</div>
+      <div class="profile-tab" data-atab="revenue">Revenue</div>
+      <div class="profile-tab" data-atab="reports">Reports</div>
+      <div class="profile-tab" data-atab="promote">Promote</div>
+      <div class="profile-tab" data-atab="wheel">🎲 Wheel</div>
+      <div class="profile-tab" data-atab="bluetick">🔵 Blue Tick</div>
+      <div class="profile-tab" data-atab="premium">👑 Premium</div>
+      <div class="profile-tab" data-atab="freeze">🧊 Freeze</div>
+    </div>
+    <div id="adminAppsContainer" style="padding:8px 0;"></div>
+    <div id="adminCreatorsContainer" class="hidden" style="padding:8px 0;"></div>
+    <div id="adminRevenueContainer" class="hidden" style="padding:8px 0;"></div>
+    <div id="adminReportsContainer" class="hidden" style="padding:8px 0;"></div>
+    <div id="adminReviewContainer" class="hidden" style="padding:8px 0;"></div>
+    <div id="adminAppealsContainer" class="hidden" style="padding:8px 0;"></div>
+    <div id="adminPromoteContainer" class="hidden" style="padding:16px;"></div>
+    <div id="adminWheelContainer" class="hidden" style="padding:16px;"></div>
+    <div id="adminBlueContainer" class="hidden" style="padding:12px 16px;"></div>
+    <div id="adminPremiumContainer" class="hidden" style="padding:12px 16px;"></div>
+    <div id="adminFreezeContainer" class="hidden" style="padding:16px;"></div>
+  </div>
+
   <!-- report a video -->
   <div class="sheet-backdrop" id="reportSheetBackdrop">
     <div class="sheet">
@@ -1516,6 +1553,13 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
     </div>
   </div>
 
+  <div id="adminDetailOverlay" class="hidden" style="position:absolute;inset:0;background:var(--bg);z-index:100;overflow-y:auto;overflow-x:hidden;">
+    <div class="up-header">
+      <svg class="close-x" id="adminDetailCloseBtn" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <h3>Application</h3><div style="width:24px;"></div>
+    </div>
+    <div id="adminDetailBody" style="padding:16px;font-size:14px;line-height:1.6;"></div>
+  </div>
 
   <div id="channelScreen">
     <div class="pf-topbar">
@@ -2269,6 +2313,7 @@ document.getElementById('pfEditBtn').addEventListener('click', ()=> openEditChan
 document.getElementById('pfEditPill').addEventListener('click', ()=> openEditChannel());
 document.getElementById('pfShareBtn').addEventListener('click', ()=> document.getElementById('shareChannelBtn').click());
 document.getElementById('pfPlusBtn').addEventListener('click', ()=> document.getElementById('plusBtn').click());
+document.getElementById('pfAdminPill').addEventListener('click', ()=> document.getElementById('adminPanelBtn').click());
 document.getElementById('pfEarnPill').addEventListener('click', ()=>{ openEarnLite(); });
 profileMenuSheet.addEventListener('click', e=>{ if(e.target===profileMenuSheet) profileMenuSheet.classList.remove('show'); });
 /* Swipe the side drawer to the right to close it; vertical scrolling stays free */
@@ -2612,6 +2657,8 @@ setGcBtn.addEventListener('click', async ()=>{
 async function loadOrCreateChannelFlow(){
   window.__isAdminUser = ADMIN_UIDS.includes(currentUser.uid);
   try{ localStorage.setItem('at_admin_dev', window.__isAdminUser ? '1' : '0'); }catch(e){}
+  document.getElementById('adminPanelBtn').classList.toggle('hidden', !ADMIN_UIDS.includes(currentUser.uid));
+  document.getElementById('pfAdminPill').classList.toggle('hidden', !ADMIN_UIDS.includes(currentUser.uid));
   try{
     const doc = await db.collection('channels').doc(currentUser.uid).get();
     if(doc.exists){
@@ -2787,6 +2834,9 @@ function resetProfileUI(){
   set('profileDesc',e=>{ e.textContent=''; e.style.display='none'; });
   set('profileBadgeRow',e=>e.innerHTML='');
   set('profileBanner',e=>e.innerHTML='');
+  set('adminPanelBtn',e=>e.classList.add('hidden'));
+  set('pfAdminPill',e=>e.classList.add('hidden'));
+  set('adminScreen',e=>e.classList.add('hidden'));
 }
 function applyChannelToUI(){
   if(!currentChannel) return;
@@ -5690,9 +5740,923 @@ document.getElementById('monSubmitBtn').addEventListener('click', async ()=>{
   }
 });
 
-/* Monetized creators: 70% to the creator, 30% platform (the admin panel lives in the private Gupzy Admin app) */
-const CREATOR_SHARE = 0.70;
+/* ================================================================
+   ADMIN PANEL — review & approve/reject monetization applications
+================================================================ */
+document.getElementById('adminPanelBtn').addEventListener('click', ()=>{
+  profileMenuSheet.classList.remove('show');
+  document.getElementById('adminScreen').classList.remove('hidden');
+  loadAdminApplications();
+});
+document.querySelectorAll('#adminTabs .profile-tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('#adminTabs .profile-tab').forEach(t=>t.classList.toggle('active', t===tab));
+    try{ const bar = document.getElementById('adminTabs'); bar.scrollTo({left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth)/2, behavior:'smooth'}); }catch(e){}
+    const which = tab.dataset.atab;
+    document.getElementById('adminAppsContainer').classList.toggle('hidden', which!=='monetize');
+    document.getElementById('adminCreatorsContainer').classList.toggle('hidden', which!=='creators');
+    document.getElementById('adminRevenueContainer').classList.toggle('hidden', which!=='revenue');
+    document.getElementById('adminReportsContainer').classList.toggle('hidden', which!=='reports');
+    document.getElementById('adminPromoteContainer').classList.toggle('hidden', which!=='promote');
+    if(which==='creators') loadAdminCreators();
+    if(which==='revenue') loadAdminRevenue();
+    if(which==='reports') loadAdminReports();
+    if(which==='promote') renderPromoteTab();
+  });
+});
+document.getElementById('adminCloseBtn').addEventListener('click', ()=>{
+  document.getElementById('adminScreen').classList.add('hidden');
+});
+document.getElementById('adminDetailCloseBtn').addEventListener('click', ()=>{
+  document.getElementById('adminDetailOverlay').classList.add('hidden');
+});
 
+/* --- Monetized Creators & Payouts (70% creator / 30% platform) --- */
+const CREATOR_SHARE = 0.70; /* 70% to creator, 30% platform */
+
+/* the month shown in the Creators + Revenue tabs ('YYYY-MM'); default = this month */
+let adminMonth = null;
+function adminMonthInfo(){
+  const now = new Date();
+  const cur = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const key = adminMonth || cur, y = +key.slice(0,4), m = +key.slice(5,7);
+  return { key, start:new Date(y, m-1, 1), end:new Date(y, m, 1), label:new Date(y, m-1, 1).toLocaleString('en-US',{month:'long', year:'numeric'}) };
+}
+function adminMonthSelectHTML(){
+  const now = new Date(), cur = adminMonthInfo().key; let o = '';
+  for(let i=0;i<12;i++){
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1), k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    o += `<option value="${k}"${k===cur?' selected':''}>${d.toLocaleString('en-US',{month:'long', year:'numeric'})}</option>`;
+  }
+  return `<select class="admin-month-sel" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);">${o}</select>`;
+}
+function wireAdminMonthSelect(root, reload){
+  const sel = root.querySelector('.admin-month-sel');
+  if(sel) sel.addEventListener('change', ()=>{ adminMonth = sel.value; reload(); });
+}
+/* one shared loader for the Creators + Revenue tabs */
+async function adminLoadMonth(){
+  const mi = adminMonthInfo();
+  const [chSnap, vidsSnap, revDoc] = await Promise.all([
+    db.collection('channels').where('monetized','==',true).get(),
+    db.collection('videos').get(),
+    db.collection('settings').doc('monthlyRevenue_' + mi.key).get()
+  ]);
+  const monetizedChannels = chSnap.docs.map(d=>({uid:d.id, ...d.data()}));
+  const videoToChannel = {};
+  vidsSnap.docs.forEach(d=>{ videoToChannel[d.id] = d.data().channelId; });
+  const viewsSnap = await db.collection('views').where('createdAt','>=', mi.start).where('createdAt','<', mi.end).get();
+  const rev = revDoc.exists ? revDoc.data() : {};
+  const sp = splitEarnings(viewsSnap.docs, videoToChannel, monetizedChannels.map(m=>m.uid), rev);
+  return { mi, monetizedChannels, sp, rev };
+}
+
+async function loadAdminCreators(){
+  const c = document.getElementById('adminCreatorsContainer');
+  c.innerHTML = `<div class="empty-state">Loading creators...</div>`;
+  try{
+    const { mi, monetizedChannels, sp } = await adminLoadMonth();
+    const monthlyViewsByChannel = {};
+    monetizedChannels.forEach(m=>{ monthlyViewsByChannel[m.uid] = (sp.appBy[m.uid]||0) + (sp.webBy[m.uid]||0); });
+    const totalMonetizedViews = sp.tApp + sp.tWeb;
+    const line = (a,b)=> `<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span style="color:var(--text-dim);">${a}</span><b>${b}</b></div>`;
+    c.innerHTML = `
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;"><div style="font-weight:700;font-size:14px;">${mi.label}</div>${adminMonthSelectHTML()}</div>
+        ${line('App revenue entered', '$' + sp.appUSD.toFixed(2))}
+        ${line('Web revenue entered', '$' + sp.webUSD.toFixed(2))}
+        ${line('Views this month (monetized channels)', sp.tApp.toLocaleString() + ' app · ' + sp.tWeb.toLocaleString() + ' web')}
+        ${sp.unalloc > 0 ? `<div style="font-size:12px;color:#f1c40f;margin:6px 0;">$${sp.unalloc.toFixed(2)} of the revenue has no matching views, so no creator gets it.</div>` : ''}
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px;"><div style="font-size:12px;color:var(--text-dim);flex:1;">Ad revenue is entered country by country in the Revenue tab.</div><button class="primary-btn" id="goRevenueTabBtn" style="width:auto;padding:0 14px;">Revenue tab</button></div>
+      </div>`;
+    wireAdminMonthSelect(c, loadAdminCreators);
+    document.getElementById('goRevenueTabBtn').addEventListener('click', ()=>{ const t = document.querySelector('#adminTabs [data-atab="revenue"]'); if(t) t.click(); });
+
+    if(monetizedChannels.length===0){
+      c.insertAdjacentHTML('beforeend', `<div class="empty-state">No monetized channels yet.</div>`);
+    }else{
+      monetizedChannels
+        .sort((a,b)=> (monthlyViewsByChannel[b.uid]||0) - (monthlyViewsByChannel[a.uid]||0))
+        .forEach(ch=>{
+          const views = monthlyViewsByChannel[ch.uid] || 0;
+          const share = totalMonetizedViews > 0 ? views / totalMonetizedViews : 0;
+          const grossUSD = sp.gross(ch.uid);
+          const creatorUSD = grossUSD * CREATOR_SHARE;
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer;';
+          row.innerHTML = `
+            <div style="min-width:0;">
+              <div style="font-weight:700;font-size:14px;">${ch.name || '—'}</div>
+              <div style="font-size:12.5px;color:var(--text-dim);">${(sp.appBy[ch.uid]||0).toLocaleString()} app · ${(sp.webBy[ch.uid]||0).toLocaleString()} web views</div>
+            </div>
+            <div style="font-size:14px;font-weight:700;color:var(--green);">$${creatorUSD.toFixed(2)}</div>`;
+          row.onclick = ()=> openAdminCreatorDetail(ch, {views, share, grossUSD, creatorUSD, totalRevenue: sp.totalUSD, monthLabel: mi.label, app: sp.appBy[ch.uid]||0, web: sp.webBy[ch.uid]||0, tApp: sp.tApp, tWeb: sp.tWeb, parts: sp.parts(ch.uid), countries: sp.byCountryCh[ch.uid]||{}});
+          c.appendChild(row);
+        });
+    }
+  }catch(err){
+    console.error(err);
+    c.innerHTML = `<div class="empty-state">Couldn't load creators. ${err.message}</div>`;
+  }
+}
+
+function openAdminCreatorDetail(ch, d){
+  const body = document.getElementById('adminDetailBody');
+  document.getElementById('adminDetailOverlay').classList.remove('hidden');
+  const platformUSD = d.grossUSD - d.creatorUSD;
+  const row = (label, val)=> `<div style="margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;"><span style="color:var(--text-dim);">${label}</span> <b style="text-align:right;">${val}</b></div>`;
+  const plat = p => p==='app' ? 'App' : p==='web' ? 'Web' : 'All';
+  const countryRows = Object.keys(d.countries||{}).map(cc=>({cc, app:d.countries[cc].app, web:d.countries[cc].web})).sort((a,b)=>(b.app+b.web)-(a.app+a.web))
+    .map(x=> row(countryFlag(x.cc) + ' ' + countryName(x.cc), x.app.toLocaleString() + ' app · ' + x.web.toLocaleString() + ' web')).join('') || '<div style="color:var(--text-dim);font-size:13px;">No views this month</div>';
+  const partRows = (d.parts||[]).sort((a,b)=>b.part-a.part).map(x=>
+    row(plat(x.p) + ' · ' + (x.pool==='ALL' ? 'single pool' : countryFlag(x.pool) + ' ' + countryName(x.pool)) + `<div style="font-size:11.5px;">${x.n.toLocaleString()} of ${x.of.toLocaleString()} views × $${x.amount.toFixed(2)}</div>`, '$' + x.part.toFixed(2))).join('') || '<div style="color:var(--text-dim);font-size:13px;">Nothing earned yet</div>';
+  body.innerHTML = `
+    <h2 style="margin:0 0 4px;font-size:18px;">${ch.name || '—'}</h2>
+    <div style="color:var(--text-dim);font-size:13px;margin-bottom:16px;">${d.monthLabel} earnings</div>
+    <div style="background:var(--surface);border-radius:12px;padding:14px;margin-bottom:16px;">
+      ${row('App views this month', (d.app||0).toLocaleString() + ' of ' + (d.tApp||0).toLocaleString())}
+      ${row('Web views this month', (d.web||0).toLocaleString() + ' of ' + (d.tWeb||0).toLocaleString())}
+      ${row('Total platform ad revenue', '$' + d.totalRevenue.toFixed(2))}
+      ${row("This channel's gross revenue", '$' + d.grossUSD.toFixed(2))}
+    </div>
+    <div style="font-weight:700;font-size:13px;margin:0 0 8px;">Views by country</div>
+    <div style="background:var(--surface);border-radius:12px;padding:14px;margin-bottom:16px;">${countryRows}</div>
+    <div style="font-weight:700;font-size:13px;margin:0 0 8px;">How the gross is made up</div>
+    <div style="background:var(--surface);border-radius:12px;padding:14px;margin-bottom:16px;">${partRows}</div>
+    <div style="background:var(--surface);border-radius:12px;padding:14px;">
+      ${row('Creator gets (70%)', '$' + d.creatorUSD.toFixed(2))}
+      ${row('Platform keeps (30%)', '$' + platformUSD.toFixed(2))}
+    </div>`;
+}
+
+/* ---------------- Revenue tab: ad revenue per network/country, entered by the admin ---------------- */
+function revRowHTML(p, cc, amt){
+  const other = cc === 'OTHER';
+  const inp = 'padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);min-width:0;';
+  return `<div class="rev-row" data-cc="${other ? 'OTHER' : ''}" style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+    <input class="rev-cc" ${other ? 'readonly' : 'list="ccDatalist"'} value="${other ? 'Other (all remaining countries)' : (cc ? countryName(cc) + ' (' + cc + ')' : '')}" placeholder="Country (US, United Kingdom…)" style="${inp}flex:1.5;${other ? 'color:var(--text-dim);' : ''}">
+    <input class="rev-amt" type="number" inputmode="decimal" step="0.01" min="0" value="${amt ? amt : ''}" placeholder="USD" style="${inp}flex:1;">
+    ${other ? '<span style="width:30px;"></span>' : '<button class="rev-del" type="button" title="Remove" style="width:30px;height:36px;border:none;background:none;color:var(--text-dim);font-size:16px;cursor:pointer;">✕</button>'}
+  </div>`;
+}
+function revReadRows(p){
+  const m = {}, bad = [];
+  document.querySelectorAll(`#revRows_${p} .rev-row`).forEach(r=>{
+    const raw = r.querySelector('.rev-cc').value, amt = parseFloat(r.querySelector('.rev-amt').value) || 0;
+    const cc = r.dataset.cc === 'OTHER' ? 'OTHER' : ccResolve(raw);
+    if(!cc){ if(raw.trim() || amt) bad.push(raw.trim() || '(empty)'); return; }
+    if(amt > 0) m[cc] = (m[cc]||0) + amt;
+  });
+  return { m, bad };
+}
+function revRenderRows(p, m){
+  const keys = Object.keys(m).filter(k=>k!=='OTHER').sort((a,b)=>m[b]-m[a]);
+  let h = keys.map(k=>revRowHTML(p, k, m[k])).join('');
+  h += revRowHTML(p, 'OTHER', m.OTHER || 0);
+  document.getElementById('revRows_' + p).innerHTML = h;
+  revUpdateTotals();
+}
+function revUpdateTotals(){
+  ['app','web'].forEach(p=>{
+    const t = Object.values(revReadRows(p).m).reduce((a,b)=>a+b,0), el = document.getElementById('revTotal_' + p);
+    if(el) el.textContent = '$' + t.toFixed(2);
+  });
+}
+/* lines like "US 120.50", "United Kingdom, 45.2", "pk;6.4" */
+function revParsePaste(txt){
+  const m = {}, bad = [];
+  String(txt||'').split(/\r?\n/).forEach(line=>{
+    line = line.trim(); if(!line) return;
+    const x = line.match(/^(.*?)[\s,;:\t]+\$?\s*([0-9][0-9,]*\.?[0-9]*)\s*$/);
+    const cc = x ? ccResolve(x[1].replace(/[,;:]+$/,'')) : '', amt = x ? parseFloat(x[2].replace(/,/g,'')) : NaN;
+    if(!cc || !(amt >= 0)){ bad.push(line); return; }
+    if(amt > 0) m[cc] = (m[cc]||0) + amt;
+  });
+  return { m, bad };
+}
+
+async function loadAdminRevenue(){
+  const c = document.getElementById('adminRevenueContainer');
+  c.innerHTML = `<div class="empty-state">Loading revenue...</div>`;
+  try{
+    const { mi, sp, rev } = await adminLoadMonth();
+    /* start from what is saved; an old month with only App/Web totals shows them in the "Other" rows (same payout as before) */
+    const P = revPools(rev), draft = { app:Object.assign({}, P.app), web:Object.assign({}, P.web) };
+    if(P.legacy && P.total > 0) draft.web.OTHER = P.total;
+
+    const dl = '<datalist id="ccDatalist">' + ccList().map(x=>`<option value="${x[1]} (${x[0]})"></option>`).join('') + '</datalist>';
+    const panel = (p, title, sub)=> `
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px;"><div style="font-weight:700;font-size:14px;">${title}</div><div style="font-size:13px;">Total <b id="revTotal_${p}" style="color:var(--green);">$0.00</b></div></div>
+        <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px;">${sub}</div>
+        <div id="revRows_${p}"></div>
+        <button type="button" class="rev-add" data-p="${p}" style="background:none;border:1px dashed var(--border);color:var(--text);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;margin-bottom:10px;">+ Add country</button>
+        <textarea id="revPaste_${p}" rows="3" placeholder="Or paste lines, e.g.&#10;United States 120.50&#10;UK 45.20&#10;PK 6.4" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;"></textarea>
+        <button type="button" class="rev-paste" data-p="${p}" style="margin-top:6px;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;">Add pasted lines</button>
+      </div>`;
+    c.innerHTML = dl + `
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;"><div style="font-weight:700;font-size:14px;">Ad revenue &middot; ${mi.label}</div>${adminMonthSelectHTML()}</div>
+        <div style="font-size:12.5px;color:var(--text-dim);">Copy each network's country-wise earnings here. If the same country comes from two networks, the amounts add up. Put the total of every country you don't list into <b>Other</b>. Views only share the money of their own country, and VPN / proxy views share <b>Other</b>.</div>
+      </div>
+      ${panel('app', 'App revenue', 'AdMob (country report)')}
+      ${panel('web', 'Web revenue', 'Adsterra / HilltopAds / ExoClick (country report)')}
+      <div id="revViewsBox" style="padding:14px 16px;border-bottom:1px solid var(--border);"></div>
+      <div style="padding:14px 16px;"><button class="primary-btn" id="saveRevenueBtn" style="width:100%;">Save revenue</button></div>`;
+    wireAdminMonthSelect(c, loadAdminRevenue);
+    revRenderRows('app', draft.app); revRenderRows('web', draft.web);
+
+    /* which countries the views really came from (monetized channels), and whether they have their own pool */
+    const cv = sp.countryViews, keys = Object.keys(cv).sort((a,b)=>(cv[b].app+cv[b].web)-(cv[a].app+cv[a].web));
+    const pool = (p, cc)=> (sp.pools[p] && sp.pools[p][cc] > 0) ? 'own pool' : '<span style="color:#f1c40f;">Other</span>';
+    c.querySelector('#revViewsBox').innerHTML = `<div style="font-weight:700;font-size:14px;margin-bottom:2px;">Views by country (monetized channels)</div>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">Pool = whose money these views share. "Other" means that country has no revenue row yet.</div>` +
+      (keys.length ? `<div style="display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:4px 8px;font-size:12.5px;"><b style="color:var(--text-dim);">Country</b><b style="color:var(--text-dim);">App</b><b style="color:var(--text-dim);">Web</b>` +
+        keys.map(cc=>`<span>${countryFlag(cc)} ${countryName(cc)}</span><span>${cv[cc].app.toLocaleString()} · ${cc==='ZZ'||cc==='XX' ? 'Other' : pool('app',cc)}</span><span>${cv[cc].web.toLocaleString()} · ${cc==='ZZ'||cc==='XX' ? 'Other' : pool('web',cc)}</span>`).join('') + `</div>`
+        : `<div style="font-size:13px;color:var(--text-dim);">No views this month.</div>`);
+
+    /* property handlers (not addEventListener) so re-opening the tab never stacks duplicate listeners */
+    c.oninput = e=>{ if(e.target.classList && e.target.classList.contains('rev-amt')) revUpdateTotals(); };
+    c.onclick = e=>{
+      const t = e.target;
+      if(t.classList.contains('rev-del')){ t.closest('.rev-row').remove(); revUpdateTotals(); return; }
+      if(t.classList.contains('rev-add')){
+        const p = t.dataset.p, box = document.getElementById('revRows_' + p), other = box.querySelector('.rev-row[data-cc="OTHER"]');
+        const tmp = document.createElement('div'); tmp.innerHTML = revRowHTML(p, '', 0); box.insertBefore(tmp.firstElementChild, other);
+        const inp = other.previousElementSibling.querySelector('.rev-cc'); if(inp) inp.focus(); return;
+      }
+      if(t.classList.contains('rev-paste')){
+        const p = t.dataset.p, ta = document.getElementById('revPaste_' + p), got = revParsePaste(ta.value), cur = revReadRows(p);
+        Object.keys(got.m).forEach(k=>{ cur.m[k] = (cur.m[k]||0) + got.m[k]; });
+        revRenderRows(p, cur.m);
+        ta.value = got.bad.join('\n');
+        toast(got.bad.length ? got.bad.length + ' line(s) not understood — they stay in the box' : 'Added');
+      }
+    };
+    document.getElementById('saveRevenueBtn').addEventListener('click', async ()=>{
+      const a = revReadRows('app'), w = revReadRows('web');
+      if(a.bad.length || w.bad.length){ toast('Country not recognised: ' + [...a.bad, ...w.bad].slice(0,3).join(', ')); return; }
+      const rnd = v => Math.round(v*100)/100, fix = m => { const o = {}; Object.keys(m).forEach(k=>{ const v = rnd(m[k]); if(v > 0) o[k] = v; }); return o; };
+      const appBy = fix(a.m), webBy = fix(w.m), sum = o => rnd(Object.values(o).reduce((x,y)=>x+y,0));
+      const appUSD = sum(appBy), webUSD = sum(webBy);
+      try{
+        await db.collection('settings').doc('monthlyRevenue_' + mi.key).set({ appUSD, webUSD, totalUSD: rnd(appUSD + webUSD), byCountry:{ app:appBy, web:webBy }, month: mi.key });
+        toast('Revenue saved');
+        loadAdminRevenue();
+      }catch(err){ toast('Save failed: ' + err.message); }
+    });
+  }catch(err){
+    console.error(err);
+    c.innerHTML = `<div class="empty-state">Couldn't load revenue. ${err.message}</div>`;
+  }
+}
+
+
+const REPORT_LBL2={vcomment:'Video comment',pcomment:'Post comment',voice:'Voice post',clip:'Album clip',live:'Live stream',livemsg:'Live chat comment'};
+function reportRef(pf,raw){
+  const two=()=>{const i=raw.indexOf('.');return i>0?[raw.slice(0,i),raw.slice(i+1)]:null;};
+  if(!pf) return db.collection('videos').doc(raw);
+  if(pf==='post') return db.collection('posts').doc(raw);
+  if(pf==='story') return db.collection('stories').doc(raw);
+  if(pf==='lm') return db.collection('localPosts').doc(raw);
+  if(pf==='voice') return db.collection('voicePosts').doc(raw);
+  const t=two(); if(!t) return null;
+  if(pf==='pcomment') return db.collection('posts').doc(t[0]).collection('comments').doc(t[1]);
+  if(pf==='vcomment') return db.collection('videos').doc(t[0]).collection('comments').doc(t[1]);
+  if(pf==='clip') return db.collection('albums').doc(t[0]).collection('clips').doc(t[1]);
+  return null;
+}
+
+const REPORT_LBL={post:'Post',story:'Story',channel:'Channel',user:'User (from chat)',message:'Chat message',lm:'Near Me post'};
+function reportPfx(vid){ const i=String(vid||'').indexOf(':'); return i>0?String(vid).slice(0,i):''; }
+function reportRaw(vid){ const i=String(vid||'').indexOf(':'); return i>0?String(vid).slice(i+1):String(vid||''); }
+const aEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadAdminReports(){
+  const c = document.getElementById('adminReportsContainer');
+  c.innerHTML = `<div class="empty-state">Loading reports...</div>`;
+  try{
+    const snap = await db.collection('reports').where('status','==','pending').get();
+    const all = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    if(all.length===0){ c.innerHTML = `<div class="empty-state">No pending reports. 🎉</div>`; return; }
+    /* group individual reports by videoId so repeat reports on the same item collapse into one row */
+    const byVideo = {};
+    all.forEach(r=>{
+      if(!byVideo[r.videoId]) byVideo[r.videoId] = { videoId:r.videoId, videoTitle:r.videoTitle, videoThumb:r.videoThumb, channelName:r.channelName, channelId:r.channelId, reports:[] };
+      byVideo[r.videoId].reports.push(r);
+    });
+    const oldest = g=> Math.min.apply(null, g.reports.map(r=> r.createdAt && r.createdAt.toMillis ? r.createdAt.toMillis() : Infinity));
+    const groups = Object.values(byVideo).sort((a,b)=> oldest(a) - oldest(b));   /* oldest report on top */
+    c.innerHTML = '';
+    groups.forEach(g=>{
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;align-items:center;';
+      const pf = reportPfx(g.videoId), tag = pf ? `<span style="font-size:11px;font-weight:700;color:var(--accent2);">${aEsc(REPORT_LBL[pf]||REPORT_LBL2[pf]||pf)}</span>` : '';
+      const th = /^https:\/\//.test(g.videoThumb||'') ? aEsc(g.videoThumb) : '';
+      row.innerHTML = `
+        ${th ? `<img src="${th}" style="width:56px;height:76px;border-radius:8px;object-fit:cover;flex-shrink:0;">` : `<div style="width:56px;height:76px;border-radius:8px;flex-shrink:0;background:linear-gradient(135deg,${colorFor(g.videoTitle||'')},${colorFor((g.videoTitle||'')+'x')})"></div>`}
+        <div style="min-width:0;flex:1;">
+          ${tag}
+          <div style="font-weight:700;font-size:14px;">${aEsc(g.videoTitle)||'—'}</div>
+          <div style="font-size:12.5px;color:var(--text-dim);">by ${aEsc(g.channelName)||'—'}</div>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:#ff5c5c;white-space:nowrap;">${g.reports.length} report${g.reports.length===1?'':'s'}</div>`;
+      row.onclick = ()=> openReportDetail(g);
+      c.appendChild(row);
+    });
+  }catch(err){
+    console.error(err);
+    c.innerHTML = `<div class="empty-state">Couldn't load reports. ${aEsc(err.message)}</div>`;
+  }
+}
+
+async function openReportDetail(group){
+  const body = document.getElementById('adminDetailBody');
+  document.getElementById('adminDetailOverlay').classList.remove('hidden');
+  body.innerHTML = `<div class="empty-state">Loading...</div>`;
+  const pf = reportPfx(group.videoId), isVid = !pf, rawId = reportRaw(group.videoId), rref = reportRef(pf, rawId), coll = !!rref;
+
+  let videoStillExists = !!coll;   /* user/channel/message reports have nothing to delete here */
+  let fullVideo = null;
+  if(coll){
+    try{
+      const vDoc = await rref.get();
+      videoStillExists = vDoc.exists;
+      if(videoStillExists && isVid) fullVideo = { id: vDoc.id, ...vDoc.data() };
+    }catch(e){}
+  }
+  const kind = isVid ? 'Video' : (REPORT_LBL[pf]||REPORT_LBL2[pf]||pf);
+  const reasonsHtml = group.reports.map(r=> `<div style="margin-bottom:8px;font-size:13px;"><b>${aEsc(r.reporterName)||'Someone'}</b> — ${aEsc(r.reason)} <span style="color:var(--text-dim);">· ${timeAgo(r.createdAt)}</span>${r.details?`<div style="color:var(--text-dim);margin-top:2px;">“${aEsc(r.details)}”</div>`:''}${r.reportedText?`<div style="background:var(--surface2);border-radius:8px;padding:6px 8px;margin-top:4px;">Message: ${aEsc(r.reportedText)}</div>`:''}</div>`).join('');
+  const target = (!isVid && group.channelId) ? `<div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;word-break:break-all;">${kind} id: ${aEsc(rawId)} · owner uid: ${aEsc(group.channelId)}</div>` : '';
+
+  body.innerHTML = `
+    <div style="font-size:11px;font-weight:700;color:var(--accent2);">${aEsc(kind)} report</div>
+    <h2 style="margin:0 0 4px;font-size:17px;">${aEsc(group.videoTitle)||'—'}</h2>
+    <div style="color:var(--text-dim);font-size:13px;margin-bottom:${target?'6':'16'}px;">By ${aEsc(group.channelName)||'—'} ${(coll && !videoStillExists) ? '<span style="color:#ff5c5c;">(already removed)</span>' : ''}</div>
+    ${target}
+    ${fullVideo ? `<button id="reportWatchBtn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:10px;border:none;background:var(--accent2);color:#fff;font-weight:700;margin-bottom:16px;">▶ Watch video</button>` : ''}
+
+    <div style="background:var(--surface);border-radius:12px;padding:14px;margin-bottom:20px;">
+      <div style="font-weight:700;margin-bottom:10px;">Reports (${group.reports.length})</div>
+      ${reasonsHtml}
+    </div>
+
+    <div style="display:flex;gap:12px;">
+      <button id="reportDismissBtn" style="flex:1;padding:13px;border-radius:10px;border:none;background:var(--surface2);color:var(--text);font-weight:700;">Dismiss</button>
+      ${coll ? `<button id="reportRemoveBtn" style="flex:1;padding:13px;border-radius:10px;border:none;background:#ff5c5c;color:#fff;font-weight:700;" ${videoStillExists?'':'disabled'}>Remove ${aEsc(kind)}</button>` : `<button id="reportMarkBtn" style="flex:1;padding:13px;border-radius:10px;border:none;background:#ff5c5c;color:#fff;font-weight:700;">Mark action taken</button>`}
+    </div>`;
+
+  if(fullVideo){ document.getElementById('reportWatchBtn').onclick = ()=> openPlayer(fullVideo); }
+  document.getElementById('reportDismissBtn').onclick = ()=> resolveReportGroup(group, false);
+  const rm = document.getElementById('reportRemoveBtn'); if(rm) rm.onclick = ()=> resolveReportGroup(group, true);
+  const mk = document.getElementById('reportMarkBtn'); if(mk) mk.onclick = ()=> resolveReportGroup(group, 'done');
+}
+
+async function resolveReportGroup(group, removeVideo){
+  try{
+    const pf = reportPfx(group.videoId), rref = reportRef(pf, reportRaw(group.videoId));
+    const batch = db.batch();
+    group.reports.forEach(r=>{
+      batch.update(db.collection('reports').doc(r.id), { status: removeVideo===true ? 'removed' : removeVideo==='done' ? 'actioned' : 'dismissed' });
+    });
+    await batch.commit();
+    if(removeVideo===true && rref){ await rref.delete(); }
+    toast(removeVideo===true ? 'Removed' : removeVideo==='done' ? 'Marked done' : 'Reports dismissed');
+    document.getElementById('adminDetailOverlay').classList.add('hidden');
+    loadAdminReports();
+  }catch(err){ toast('Failed: ' + err.message); }
+}
+
+/* ================================================================
+   REVIEW + APPEALS (admin) — oldest first
+   Approve = goes public. Reject (minor) = only that video/post is removed.
+   Reject (serious) = channel suspended (all its videos/posts hidden) and the owner can appeal.
+================================================================ */
+const gzRvTime = x => { try{ return x && x.toMillis ? x.toMillis() : 0; }catch(e){ return 0; } };
+const gzRvWhen = x => { const m = gzRvTime(x); return m ? new Date(m).toLocaleString() + ' (' + timeAgo(x) + ')' : '—'; };
+let gzRvUnsubs = [], gzRvT = null;
+function gzRvWatch(){
+  if(gzRvUnsubs.length) return;
+  ['videos','posts'].forEach(col=>{
+    let init = true;
+    gzRvUnsubs.push(db.collection(col).where('status','==','pending').onSnapshot(s=>{
+      if(init){ init = false; return; }
+      if(!s.docChanges().some(c=> c.type==='added' || c.type==='modified')) return;
+      clearTimeout(gzRvT);
+      gzRvT = setTimeout(()=>{
+        const c = document.getElementById('adminReviewContainer');
+        if(!c || c.classList.contains('hidden')) return;
+        if(GZ_AI.busy){ GZ_AI.again = true; return; }
+        loadAdminReview();
+      }, 1500);
+    }, ()=>{}));
+  });
+}
+async function loadAdminReview(){
+  const c = document.getElementById('adminReviewContainer');
+  gzRvWatch();
+  c.innerHTML = `<div class="empty-state">Loading…</div>`;
+  try{
+    const [vs, ps] = await Promise.all([
+      db.collection('videos').where('status','==','pending').get(),
+      db.collection('posts').where('status','==','pending').get()
+    ]);
+    const all = [].concat(
+      vs.docs.map(d=>({_t:'video', id:d.id, ...d.data()})),
+      ps.docs.map(d=>({_t:'post', id:d.id, ...d.data()}))
+    ).sort((a,b)=> gzRvTime(a.createdAt) - gzRvTime(b.createdAt));   /* oldest first = on top */
+    if(!all.length){ c.innerHTML = `<div class="empty-state">Nothing waiting for review. 🎉</div>`; gzAiTail(c, all); return; }
+    c.innerHTML = `<div style="padding:8px 16px;font-size:12.5px;color:var(--text-dim);">${all.length} waiting · oldest first</div>`;
+    all.forEach(it=>{
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;align-items:center;';
+      let th = '';
+      if(it._t==='video') th = it.thumbURL || '';
+      else { try{ th = thumbOf(it) || ''; }catch(e){} }
+      const name = it._t==='video' ? it.channelName : it.channelName;
+      row.dataset.k = it._t + ':' + it.id;
+      row.innerHTML = `
+        ${/^https:\/\//.test(th) ? `<img src="${aEsc(th)}" style="width:56px;height:76px;border-radius:8px;object-fit:cover;flex-shrink:0;">` : `<div style="width:56px;height:76px;border-radius:8px;flex-shrink:0;background:var(--surface2);"></div>`}
+        <div style="min-width:0;flex:1;">
+          <span style="font-size:11px;font-weight:700;color:var(--accent2);">${it._t==='video' ? (it.kind==='short' ? 'Reel' : 'Video') : 'Post'}</span>
+          <div style="font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${aEsc(it.title || it.caption || '—')}</div>
+          <div style="font-size:12.5px;color:var(--text-dim);">by ${aEsc(name)||'—'} · ${aEsc(timeAgo(it.createdAt))}</div>
+          <div class="gz-ai" style="font-size:11.5px;margin-top:2px;color:var(--text-dim);"></div>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:#f1c40f;white-space:nowrap;">${it.detailsDone===false ? '⏳ details…' : 'Review'}</div>`;
+      row.onclick = ()=> openReviewDetail(it);
+      c.appendChild(row);
+    });
+    gzAiTail(c, all);
+  }catch(err){ console.error(err); c.innerHTML = `<div class="empty-state">Couldn't load. ${aEsc(err.message)}</div>`; }
+}
+function gzRvMedia(it){
+  if(it._t==='video') return `<video controls playsinline preload="metadata" src="${aEsc(optimizedVideoUrl(it.videoURL))}" style="width:100%;max-height:58vh;background:#000;border-radius:12px;"></video>`;
+  return (it.media||[]).map(m=> m.type==='video'
+    ? `<video controls playsinline preload="metadata" src="${aEsc(m.url)}" style="width:100%;max-height:50vh;background:#000;border-radius:12px;margin-bottom:8px;"></video>`
+    : `<img src="${aEsc(m.url)}" style="width:100%;border-radius:12px;margin-bottom:8px;">`).join('') + (it.caption ? `<div style="margin:6px 0 10px;font-size:14px;white-space:pre-wrap;">${aEsc(it.caption)}</div>` : '');
+}
+function openReviewDetail(it){
+  const body = document.getElementById('adminDetailBody');
+  document.getElementById('adminDetailOverlay').classList.remove('hidden');
+  const ownerUid = it._t==='video' ? it.channelId : it.uid;
+  const col = it._t==='video' ? 'videos' : 'posts';
+  const btn = 'width:100%;padding:13px;border-radius:10px;border:none;font-weight:700;margin-top:10px;color:#fff;';
+  body.innerHTML = `
+    <div style="font-size:11px;font-weight:700;color:var(--accent2);">${it._t==='video'?'Video':'Post'} waiting for review</div>
+    <h2 style="margin:0 0 6px;font-size:17px;">${aEsc(it.title || (it.caption||'').slice(0,60) || '—')}</h2>
+    <div style="font-size:12.5px;color:var(--text-dim);line-height:1.6;margin-bottom:12px;word-break:break-all;">
+      Channel: <b>${aEsc(it.channelName)||'—'}</b><br>Uploaded: ${aEsc(gzRvWhen(it.createdAt))}<br>Owner uid: ${aEsc(ownerUid)}<br>${it._t==='video'?'Video':'Post'} id: ${aEsc(it.id)}
+    </div>
+    ${gzRvMedia(it)}
+    <input id="rvReason" maxlength="200" placeholder="Reason (saved in the record, optional)" style="width:100%;box-sizing:border-box;margin-top:12px;padding:11px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);">
+    <button id="rvApprove" style="${btn}background:var(--green,#2ecc71);">✓ Approve (make public)</button>
+    <button id="rvMinor" style="${btn}background:#f39c12;">Reject — minor (delete only this ${it._t})</button>
+    <button id="rvSevere" style="${btn}background:#ff5c5c;">Reject — serious (suspend whole channel)</button>`;
+  const reason = ()=> (document.getElementById('rvReason').value||'').trim() || 'Policy violation';
+  if(it.detailsDone===false){
+    const ap = document.getElementById('rvApprove'); ap.disabled = true; ap.style.opacity = '.45'; ap.textContent = '⏳ User is still filling in the details — approve after that';
+    ap.onclick = null;
+  }else document.getElementById('rvApprove').onclick = ()=> gzRvDecide(it, 'approve', '');
+  document.getElementById('rvMinor').onclick = async ()=>{ if(await gzConfirm()) gzRvDecide(it, 'minor', reason()); };
+  document.getElementById('rvSevere').onclick = async ()=>{ if(await gzConfirm()) gzRvDecide(it, 'severe', reason()); };
+}
+async function gzRvDecide(it, how, reason){
+  const col = it._t==='video' ? 'videos' : 'posts';
+  const ownerUid = it._t==='video' ? it.channelId : it.uid;
+  const FVx = firebase.firestore.FieldValue, me = currentUser.uid;
+  const ref = db.collection(col).doc(it.id);
+  try{
+    if(how==='approve'){
+      await ref.update({ status:'approved', reviewedBy:me, reviewedAt:FVx.serverTimestamp() });
+      toast('Approved ✓');
+    }else{
+      /* permanent record first (what, who, when uploaded, when rejected, why) */
+      const media = it._t==='video' ? (it.videoURL||'') : ((it.media&&it.media[0]&&it.media[0].url)||'');
+      await db.collection('moderationLog').add({
+        type:it._t, targetId:it.id, ownerUid, channelName:it.channelName||'', title:(it.title||it.caption||'').slice(0,200),
+        mediaURL:media, thumbURL:it.thumbURL||'', uploadedAt:it.createdAt||null, decision:how, reason,
+        reviewedBy:me, reviewedAt:FVx.serverTimestamp()
+      });
+      if(how==='minor'){
+        await ref.delete();
+        toast('Removed');
+      }else{
+        await ref.update({ status:'rejected', rejectReason:reason, reviewedBy:me, reviewedAt:FVx.serverTimestamp() });
+        await db.collection('channels').doc(ownerUid).update({ suspended:true, suspendReason:reason, suspendedAt:FVx.serverTimestamp() });
+        /* hide everything else of this channel too (restored if the appeal is accepted) */
+        const [a,b] = await Promise.all([
+          db.collection('videos').where('channelId','==',ownerUid).get(),
+          db.collection('posts').where('uid','==',ownerUid).get()
+        ]);
+        const docs = a.docs.concat(b.docs).filter(d=> d.id!==it.id && d.data().status!=='rejected');
+        for(let i=0;i<docs.length;i+=400){
+          const bt = db.batch(); docs.slice(i,i+400).forEach(d=> bt.update(d.ref,{status:'suspended'})); await bt.commit();
+        }
+        toast('Channel suspended — owner can appeal');
+      }
+    }
+    document.getElementById('adminDetailOverlay').classList.add('hidden');
+    loadAdminReview();
+  }catch(err){ toast('Failed: ' + err.message); }
+}
+
+async function loadAdminAppeals(){
+  const c = document.getElementById('adminAppealsContainer');
+  c.innerHTML = `<div class="empty-state">Loading…</div>`;
+  try{
+    const snap = await db.collection('appeals').where('status','==','pending').get();
+    const all = snap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=> gzRvTime(a.createdAt) - gzRvTime(b.createdAt));
+    if(!all.length){ c.innerHTML = `<div class="empty-state">No appeals waiting.</div>`; return; }
+    c.innerHTML = `<div style="padding:8px 16px;font-size:12.5px;color:var(--text-dim);">${all.length} waiting · oldest first</div>`;
+    all.forEach(a=>{
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:12px 16px;border-bottom:1px solid var(--border);';
+      row.innerHTML = `
+        <div style="font-weight:700;font-size:14px;">${aEsc(a.channelName)||'—'} <span style="font-weight:400;font-size:12px;color:var(--text-dim);">· ${aEsc(gzRvWhen(a.createdAt))}</span></div>
+        <div style="font-size:12px;color:var(--text-dim);word-break:break-all;margin:2px 0 6px;">uid: ${aEsc(a.id)}${a.suspendReason?' · reason: '+aEsc(a.suspendReason):''}</div>
+        <div style="font-size:13.5px;white-space:pre-wrap;margin-bottom:10px;">${aEsc(a.message)}</div>
+        <div style="display:flex;gap:10px;">
+          <button data-ap="ok" style="flex:1;padding:11px;border-radius:10px;border:none;background:var(--green,#2ecc71);color:#fff;font-weight:700;">Accept · restore channel</button>
+          <button data-ap="no" style="flex:1;padding:11px;border-radius:10px;border:none;background:#ff5c5c;color:#fff;font-weight:700;">Reject appeal</button>
+        </div>`;
+      row.querySelector('[data-ap="ok"]').onclick = ()=> gzAppealDecide(a, true);
+      row.querySelector('[data-ap="no"]').onclick = ()=> gzAppealDecide(a, false);
+      c.appendChild(row);
+    });
+  }catch(err){ console.error(err); c.innerHTML = `<div class="empty-state">Couldn't load. ${aEsc(err.message)}</div>`; }
+}
+async function gzAppealDecide(a, accept){
+  if(!(await gzConfirm())) return;
+  const FVx = firebase.firestore.FieldValue, uid = a.id;
+  try{
+    if(accept){
+      await db.collection('channels').doc(uid).update({ suspended:FVx.delete(), suspendReason:FVx.delete(), suspendedAt:FVx.delete() });
+      const [x,y] = await Promise.all([
+        db.collection('videos').where('channelId','==',uid).where('status','==','suspended').get(),
+        db.collection('posts').where('uid','==',uid).where('status','==','suspended').get()
+      ]);
+      const docs = x.docs.concat(y.docs);
+      for(let i=0;i<docs.length;i+=400){ const bt = db.batch(); docs.slice(i,i+400).forEach(d=> bt.update(d.ref,{status:'approved'})); await bt.commit(); }
+    }
+    await db.collection('appeals').doc(uid).update({ status: accept?'accepted':'rejected', reviewedBy:currentUser.uid, reviewedAt:FVx.serverTimestamp() });
+    toast(accept ? 'Channel restored' : 'Appeal rejected');
+    loadAdminAppeals();
+  }catch(err){ toast('Failed: ' + err.message); }
+}
+document.querySelectorAll('#adminTabs .profile-tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    const which = tab.dataset.atab;
+    document.getElementById('adminReviewContainer').classList.toggle('hidden', which!=='review');
+    document.getElementById('adminAppealsContainer').classList.toggle('hidden', which!=='appeals');
+    if(which==='review') loadAdminReview();
+    if(which==='appeals') loadAdminAppeals();
+  });
+});
+document.getElementById('adminPanelBtn').addEventListener('click', ()=>{
+  const t = document.querySelector('#adminTabs [data-atab="review"]'); if(t) setTimeout(()=>t.click(), 0);
+});
+
+/* ================================================================
+   FREE AI PRE-CHECK (runs in YOUR browser while the Review tab is open — no API, no limit, nothing is sent to any AI company)
+   - Hugging Face models via Transformers.js: NSFW check on 3 frames + toxic-text check
+   - plus an editable Roman Urdu / Urdu / English bad-word list (GZ_BAD_WORDS)
+   - clearly safe     -> approved automatically
+   - clearly explicit -> rejected automatically (hidden, listed under "AI rejected" so you can undo)
+   - everything else  -> stays in your list with a ⚠️ note
+   If the models cannot load, nothing is touched: the list simply stays manual.
+================================================================ */
+const GZ_BAD_WORDS = ['madarchod','madrchod','behenchod','bhenchod','bhosdi','bhosda','chutiya','chutia','gandu','randi','haramzada','harami','kanjar','lund','gaand','wajib ul qatal','wajibul qatal','gustakh','maar do','kill yourself','nigger','faggot','fuck','bitch','whore','cunt','rape','مادرچود','بہن چود','حرامی','کنجر','رنڈی','گشتاخ','واجب القتل'];
+const GZ_AI = { loading:null, busy:false, seen:new Set(), notes:{}, n:{ok:0,rej:0,man:0},
+  on:(()=>{ try{ return localStorage.getItem('gzAiOn')!=='0'; }catch(e){ return true; } })() };
+function gzAiWords(text){
+  const s = ' ' + String(text||'').toLowerCase().replace(/[^a-z؀-ۿ]+/g,' ') + ' ';
+  return GZ_BAD_WORDS.filter(w=> s.includes(' ' + w + ' ') || (w.length>5 && s.includes(w)));
+}
+function gzAiLoad(){
+  if(GZ_AI.loading) return GZ_AI.loading;
+  GZ_AI.loading = (async()=>{
+    const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2');
+    T.env.allowLocalModels = false;
+    let img=null, txt=null;
+    for(const m of ['AdamCodd/vit-base-nsfw-detector','Falconsai/nsfw_image_detection']){
+      try{ img = await T.pipeline('image-classification', m, {dtype:'q8'}); break; }catch(e1){
+        try{ img = await T.pipeline('image-classification', m); break; }catch(e2){ console.warn('AI model failed', m, e2); }
+      }
+    }
+    try{ txt = await T.pipeline('text-classification', 'Xenova/toxic-bert', {dtype:'q8'}); }catch(e){ console.warn('text AI not loaded', e); }
+    return {img, txt};
+  })();
+  GZ_AI.loading.catch(()=>{ GZ_AI.loading = null; });
+  return GZ_AI.loading;
+}
+function gzAiFrames(it){
+  const out = [];
+  const fr = (u,t)=> (u && u.includes('/video/upload/')) ? u.replace('/video/upload/','/video/upload/so_'+t+',w_384,f_jpg/').replace(/\.[a-z0-9]+(\?.*)?$/i,'.jpg') : null;
+  const im = u=> (u && u.includes('/image/upload/')) ? u.replace('/image/upload/','/image/upload/w_384,f_jpg/') : u;
+  if(it._t==='video'){ ['10p','50p','90p'].forEach(t=>{ const f = fr(it.videoURL,t); if(f) out.push(f); }); }
+  else (it.media||[]).slice(0,4).forEach(m=>{ if(m.type==='video'){ const f = fr(m.url,'50p'); if(f) out.push(f); } else if(m.url) out.push(im(m.url)); });
+  return out;
+}
+async function gzAiCheck(it){
+  const M = await gzAiLoad();
+  const urls = gzAiFrames(it);
+  if(!M.img || !urls.length) return {verdict:'manual', why:'AI could not check the picture'};
+  let max = 0, ok = 0;
+  for(const u of urls){
+    try{
+      const r = await M.img(u, {top_k:5});
+      const s = r.filter(x=> /nsfw|porn|explicit|hentai/i.test(x.label)).reduce((a,x)=> a + x.score, 0);
+      max = Math.max(max, s); ok++;
+    }catch(e){ console.warn('frame failed', e); }
+  }
+  const text = [it.title, it.desc, it.caption].filter(Boolean).join(' . ').slice(0,500);
+  const words = gzAiWords(text);
+  let tox = 0, toxOk = !text.trim();
+  if(M.txt && text.trim()){
+    try{ const r = await M.txt(text, {top_k:6}); [].concat(r).forEach(x=>{ if(/toxic|obscene|threat|insult|hate/i.test(x.label)) tox = Math.max(tox, x.score); }); toxOk = true; }catch(e){}
+  }
+  const pct = Math.round(max*100);
+  if(ok >= Math.min(2, urls.length) && max >= 0.9) return {verdict:'reject', nsfw:max, why:'explicit picture ('+pct+'%)'};
+  const why = [];
+  if(ok < urls.length) why.push('some frames could not be checked');
+  if(max > 0.05) why.push('picture '+pct+'% NSFW');
+  if(words.length) why.push('bad words: '+words.slice(0,3).join(', '));
+  if(tox >= 0.5) why.push('text looks toxic');
+  if(!toxOk) why.push('text not checked');
+  if(!why.length) return {verdict:'safe', nsfw:max, why:'looks safe'};
+  return {verdict:'manual', nsfw:max, why:why.join(' · ')};
+}
+function gzAiBar(c){
+  let b = document.getElementById('gzAiBar');
+  if(!b){ b = document.createElement('div'); b.id = 'gzAiBar'; b.style.cssText = 'margin:8px 16px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.14);font-size:12.5px;display:flex;gap:10px;align-items:center;justify-content:space-between;'; }
+  if(b.parentNode!==c) c.prepend(b);
+  b.innerHTML = '<span id="gzAiTxt">🤖 AI check: <b>'+(GZ_AI.on?'ON':'OFF')+'</b> · approved '+GZ_AI.n.ok+' · rejected '+GZ_AI.n.rej+' · for you '+GZ_AI.n.man+'</span><button id="gzAiTog" style="border:0;border-radius:8px;padding:6px 12px;font-weight:700;background:#4a5cff;color:#fff;">'+(GZ_AI.on?'Pause':'Start')+'</button>';
+  document.getElementById('gzAiTog').onclick = ()=>{ GZ_AI.on = !GZ_AI.on; try{ localStorage.setItem('gzAiOn', GZ_AI.on?'1':'0'); }catch(e){} loadAdminReview(); };
+}
+function gzAiStatus(msg){ const el = document.getElementById('gzAiTxt'); if(el) el.innerHTML = msg; }
+async function gzAiRun(all, c){
+  if(GZ_AI.busy || !GZ_AI.on || !all.length) return;
+  GZ_AI.busy = true;
+  const FVx = firebase.firestore.FieldValue;
+  try{
+    gzAiStatus('🤖 Loading AI… (first time takes a minute or two)');
+    try{ await gzAiLoad(); }catch(e){ gzAiStatus('🤖 AI could not load here — everything stays manual.'); console.warn(e); return; }
+    for(const it of all){
+      if(document.getElementById('adminReviewContainer').classList.contains('hidden') || !GZ_AI.on) break;
+      const key = it._t + ':' + it.id;
+      const row = c.querySelector('[data-k="'+key+'"]'); if(!row) continue;
+      const tag = row.querySelector('.gz-ai');
+      if(it.detailsDone===false){ tag.textContent = '⏳ waiting for the user to finish the details'; continue; }
+      if(GZ_AI.seen.has(key)){ if(GZ_AI.notes[key]) tag.innerHTML = GZ_AI.notes[key]; continue; }
+      GZ_AI.seen.add(key); tag.textContent = '🤖 checking…';
+      let r; try{ r = await gzAiCheck(it); }catch(e){ r = {verdict:'manual', why:'AI error'}; }
+      const col = it._t==='video' ? 'videos' : 'posts', ref = db.collection(col).doc(it.id);
+      const ownerUid = it._t==='video' ? it.channelId : it.uid;
+      try{
+        if(r.verdict==='safe'){
+          await ref.update({status:'approved', reviewedBy:'ai', reviewedAt:FVx.serverTimestamp(), aiNsfw:r.nsfw||0});
+          GZ_AI.n.ok++; row.remove();
+        }else if(r.verdict==='reject'){
+          await db.collection('moderationLog').add({type:it._t, targetId:it.id, ownerUid, channelName:it.channelName||'', title:(it.title||it.caption||'').slice(0,200),
+            mediaURL: it._t==='video' ? (it.videoURL||'') : ((it.media&&it.media[0]&&it.media[0].url)||''), thumbURL:it.thumbURL||'', uploadedAt:it.createdAt||null,
+            decision:'ai-reject', reason:'AI: '+r.why, reviewedBy:'ai', reviewedAt:FVx.serverTimestamp()});
+          await ref.update({status:'rejected', rejectReason:'AI: '+r.why, reviewedBy:'ai', aiRejected:true, aiNsfw:r.nsfw||0, reviewedAt:FVx.serverTimestamp()});
+          GZ_AI.n.rej++; row.remove();
+        }else{
+          GZ_AI.n.man++; GZ_AI.notes[key] = '<span style="color:#f1c40f;font-weight:700;">⚠️ Please check:</span> ' + aEsc(r.why||''); tag.innerHTML = GZ_AI.notes[key];
+        }
+      }catch(e){ tag.textContent = '⚠️ ' + (e.message||'could not save'); }
+      gzAiStatus('🤖 AI check: <b>ON</b> · approved '+GZ_AI.n.ok+' · rejected '+GZ_AI.n.rej+' · for you '+GZ_AI.n.man);
+    }
+  } finally { GZ_AI.busy = false; if(GZ_AI.again){ GZ_AI.again = false; loadAdminReview(); } }
+}
+async function gzAiRejectedList(c){
+  try{
+    const [a,b] = await Promise.all([
+      db.collection('videos').where('status','==','rejected').where('aiRejected','==',true).get(),
+      db.collection('posts').where('status','==','rejected').where('aiRejected','==',true).get()
+    ]);
+    const list = a.docs.map(d=>({_t:'video', id:d.id, ...d.data()})).concat(b.docs.map(d=>({_t:'post', id:d.id, ...d.data()})));
+    if(!list.length) return;
+    const h = document.createElement('div');
+    h.style.cssText = 'padding:14px 16px 6px;font-weight:700;font-size:13px;';
+    h.textContent = '🚫 AI rejected (' + list.length + ') — undo if the AI was wrong';
+    c.appendChild(h);
+    list.forEach(it=>{
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:10px 16px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;';
+      row.innerHTML = '<div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+aEsc(it.title||it.caption||'—')+'</div><div style="font-size:12px;color:var(--text-dim);">'+aEsc(it.channelName||'')+' · '+aEsc(it.rejectReason||'')+'</div></div>'
+        + '<button data-a="undo" style="border:0;border-radius:8px;padding:8px 12px;background:#2ecc71;color:#fff;font-weight:700;">Approve</button>'
+        + '<button data-a="del" style="border:0;border-radius:8px;padding:8px 12px;background:#ff5c5c;color:#fff;font-weight:700;">Delete</button>';
+      const ref = db.collection(it._t==='video'?'videos':'posts').doc(it.id);
+      row.querySelector('[data-a="undo"]').onclick = async()=>{ try{ await ref.update({status:'approved', aiRejected:firebase.firestore.FieldValue.delete(), reviewedBy:currentUser.uid, reviewedAt:firebase.firestore.FieldValue.serverTimestamp()}); row.remove(); toast('Approved'); }catch(e){ toast('Failed: '+e.message); } };
+      row.querySelector('[data-a="del"]').onclick = async()=>{ if(!(await gzConfirm())) return; try{ await ref.delete(); row.remove(); toast('Deleted'); }catch(e){ toast('Failed: '+e.message); } };
+      c.appendChild(row);
+    });
+  }catch(e){ console.warn('ai rejected list', e); }
+}
+function gzAiTail(c, all){
+  gzAiBar(c);
+  gzAiRejectedList(c);
+  gzAiRun(all, c);
+}
+
+async function loadAdminApplications(){
+  const c = document.getElementById('adminAppsContainer');
+  c.innerHTML = `<div class="empty-state">Loading applications...</div>`;
+  try{
+    const snap = await db.collection('monetization_applications').get();
+    let apps = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    apps.sort((a,b)=> (b.submittedAt?b.submittedAt.toMillis():0) - (a.submittedAt?a.submittedAt.toMillis():0));
+    if(apps.length===0){ c.innerHTML = `<div class="empty-state">No monetization applications yet.</div>`; return; }
+    c.innerHTML = '';
+    apps.forEach(app=>{
+      const statusColor = app.status==='approved' ? 'var(--green)' : app.status==='rejected' ? '#ff5c5c' : 'var(--text-dim)';
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer;';
+      row.innerHTML = `
+        <div style="min-width:0;">
+          <div style="font-weight:700;font-size:14px;">${app.channelName||'—'}</div>
+          <div style="font-size:12.5px;color:var(--text-dim);">Channel ID: ${app.channelId||'—'}</div>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:${statusColor};text-transform:capitalize;">${app.status||'pending'}</div>`;
+      row.onclick = ()=> openAdminAppDetail(app);
+      c.appendChild(row);
+    });
+  }catch(err){
+    console.error(err);
+    c.innerHTML = `<div class="empty-state">Couldn't load applications. ${err.message}</div>`;
+  }
+}
+
+async function openAdminAppDetail(app){
+  const body = document.getElementById('adminDetailBody');
+  document.getElementById('adminDetailOverlay').classList.remove('hidden');
+  body.innerHTML = `<div class="empty-state">Loading...</div>`;
+
+  let followers = 0, totalViews = 0, totalLikes = 0, videoCount = 0;
+  try{
+    const [chDoc, vidsSnap] = await Promise.all([
+      db.collection('channels').doc(app.uid).get(),
+      db.collection('videos').where('channelId','==',app.uid).get()
+    ]);
+    if(chDoc.exists) followers = chDoc.data().subscriberCount || 0;
+    const vids = vidsSnap.docs.map(d=>d.data());
+    videoCount = vids.length;
+    totalViews = vids.reduce((s,v)=> s + (v.views||0), 0);
+    totalLikes = vids.reduce((s,v)=> s + (v.likesCount||0), 0);
+  }catch(err){ console.error(err); }
+
+  const row = (label, val)=> `<div style="margin-bottom:10px;"><span style="color:var(--text-dim);">${label}:</span> <b>${val||'—'}</b></div>`;
+  body.innerHTML = `
+    <h2 style="margin:0 0 4px;font-size:18px;">${app.channelName||'—'}</h2>
+    <div style="color:var(--text-dim);font-size:13px;margin-bottom:16px;">Channel ID: ${app.channelId||'—'} · UID: ${app.uid}</div>
+
+    <div style="background:var(--surface);border-radius:12px;padding:14px;margin-bottom:16px;">
+      ${row('Followers', followers.toLocaleString())}
+      ${row('Videos', videoCount)}
+      ${row('Total views', totalViews.toLocaleString())}
+      ${row('Total likes', totalLikes.toLocaleString())}
+    </div>
+
+    <div style="background:var(--surface);border-radius:12px;padding:14px;margin-bottom:16px;">
+      ${row('Phone', app.phone)}
+      ${row('Gender', app.gender)}
+      ${row('Country', app.country)}
+      ${row('Address', app.address)}
+      ${row('CNIC number', app.cnic)}
+    </div>
+
+    ${app.cnicPhotoURL ? `<div style="margin-bottom:16px;"><div style="color:var(--text-dim);margin-bottom:6px;">CNIC photo:</div><img src="${app.cnicPhotoURL}" style="width:100%;border-radius:12px;"></div>` : ''}
+
+    <div style="background:var(--surface);border-radius:12px;padding:14px;margin-bottom:16px;">
+      ${row('Payment type', app.paymentType)}
+      ${app.paymentType==='local' ? row('Bank', app.bankName) + row('Account title', app.accountTitle) + row('Account number', app.accountNumber) : row('Payoneer ID', app.payoneerId)}
+    </div>
+
+    <div style="color:var(--text-dim);font-size:13px;margin-bottom:20px;">Status: <b style="text-transform:capitalize;">${app.status||'pending'}</b> · Submitted ${timeAgo(app.submittedAt)}</div>
+
+    <div style="display:flex;gap:12px;">
+      <button id="adminRejectBtn" style="flex:1;padding:13px;border-radius:10px;border:none;background:#ff5c5c;color:#fff;font-weight:700;">Reject</button>
+      <button id="adminApproveBtn" style="flex:1;padding:13px;border-radius:10px;border:none;background:var(--green);color:#fff;font-weight:700;">Approve</button>
+    </div>`;
+
+  document.getElementById('adminApproveBtn').onclick = ()=> decideApplication(app, true);
+  document.getElementById('adminRejectBtn').onclick = ()=> decideApplication(app, false);
+}
+
+async function decideApplication(app, approve){
+  try{
+    await db.collection('monetization_applications').doc(app.uid).update({ status: approve ? 'approved' : 'rejected' });
+    if(approve){ await db.collection('channels').doc(app.uid).update({ monetized: true }); }
+    toast(approve ? 'Channel approved for monetization' : 'Application rejected');
+    document.getElementById('adminDetailOverlay').classList.add('hidden');
+    loadAdminApplications();
+  }catch(err){ toast('Failed: ' + err.message); }
+}
+
+/* ================================================================
+   ADMIN — PROMOTE VIDEO (paid promotion: pin a video to the top
+   of the feed for a chosen number of days)
+================================================================ */
+function extractVideoIdFromInput(input){
+  input = input.trim();
+  if(!input) return '';
+  try{
+    const url = new URL(input);
+    const v = url.searchParams.get('v');
+    if(v) return v;
+  }catch(e){ /* not a full URL — treat the raw input as the video ID */ }
+  return input;
+}
+
+function renderPromoteTab(){
+  const c = document.getElementById('adminPromoteContainer');
+  c.innerHTML = `
+    <div style="background:var(--surface);border-radius:12px;padding:16px;margin-bottom:20px;">
+      <div style="font-weight:700;margin-bottom:12px;">Promote a video</div>
+      <div class="field"><label>Video URL or ID</label><input type="text" id="promoteUrlInput" placeholder="Paste the video's share link or ID"></div>
+      <div class="field"><label>Number of days</label><input type="number" id="promoteDaysInput" min="1" placeholder="e.g. 3"></div>
+      <button id="promoteSubmitBtn" style="width:100%;padding:13px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-weight:700;margin-top:6px;">Start Promotion</button>
+      <div id="promoteStatusMsg" style="font-size:12.5px;color:var(--text-dim);margin-top:8px;"></div>
+    </div>
+    <div style="font-weight:700;margin-bottom:10px;">Currently promoted</div>
+    <div id="promoteActiveList"></div>`;
+
+  document.getElementById('promoteSubmitBtn').onclick = submitPromotion;
+  loadActivePromotionsList();
+}
+
+async function submitPromotion(){
+  const statusEl = document.getElementById('promoteStatusMsg');
+  const urlInput = document.getElementById('promoteUrlInput');
+  const daysInput = document.getElementById('promoteDaysInput');
+  const videoId = extractVideoIdFromInput(urlInput.value);
+  const days = parseInt(daysInput.value, 10);
+  if(!videoId){ statusEl.textContent = 'Paste a video URL or ID first.'; statusEl.style.color = '#ff5c5c'; return; }
+  if(!days || days < 1){ statusEl.textContent = 'Enter how many days to promote it for.'; statusEl.style.color = '#ff5c5c'; return; }
+
+  statusEl.textContent = 'Checking video...'; statusEl.style.color = 'var(--text-dim)';
+  const btn = document.getElementById('promoteSubmitBtn'); btn.disabled = true;
+  try{
+    const vDoc = await db.collection('videos').doc(videoId).get();
+    if(!vDoc.exists){ statusEl.textContent = "Couldn't find a video with that URL/ID."; statusEl.style.color = '#ff5c5c'; btn.disabled = false; return; }
+    const v = vDoc.data();
+    const expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + days*24*60*60*1000);
+    await db.collection('promotions').doc(videoId).set({
+      videoId,
+      videoTitle: v.title || '',
+      videoThumb: v.thumbURL || '',
+      channelName: v.channelName || '',
+      days,
+      startAt: firebase.firestore.FieldValue.serverTimestamp(),
+      expiresAt,
+      createdBy: currentUser.uid
+    });
+    promotedVideoCache[videoId] = { id: videoId, ...v };
+    statusEl.textContent = `✓ "${v.title}" will be promoted for ${days} day${days===1?'':'s'}.`;
+    statusEl.style.color = 'var(--green)';
+    urlInput.value = ''; daysInput.value = '';
+    loadActivePromotionsList();
+  }catch(err){
+    statusEl.textContent = 'Failed: ' + err.message; statusEl.style.color = '#ff5c5c';
+  }
+  btn.disabled = false;
+}
+
+async function loadActivePromotionsList(){
+  const list = document.getElementById('promoteActiveList');
+  if(!list) return;
+  list.innerHTML = `<div class="empty-state">Loading...</div>`;
+  try{
+    const snap = await db.collection('promotions').get();
+    const now = Date.now();
+    const active = snap.docs.map(d=>({id:d.id, ...d.data()})).filter(p=> p.expiresAt && p.expiresAt.toMillis() > now);
+    if(active.length===0){ list.innerHTML = `<div class="empty-state">No videos are currently being promoted.</div>`; return; }
+    list.innerHTML = '';
+    active.forEach(p=>{
+      const daysLeft = Math.max(1, Math.ceil((p.expiresAt.toMillis() - now) / (24*60*60*1000)));
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);';
+      row.innerHTML = `
+        ${p.videoThumb ? `<img src="${p.videoThumb}" style="width:48px;height:64px;border-radius:6px;object-fit:cover;flex-shrink:0;">` : `<div style="width:48px;height:64px;border-radius:6px;flex-shrink:0;background:var(--surface2);"></div>`}
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:13.5px;">${p.videoTitle||'—'}</div>
+          <div style="font-size:12px;color:var(--text-dim);">by ${p.channelName||'—'} · ${daysLeft} day${daysLeft===1?'':'s'} left</div>
+        </div>
+        <button data-pid="${p.id}" class="stopPromoBtn" style="padding:8px 14px;border-radius:8px;border:none;background:var(--surface2);color:var(--text);font-weight:700;font-size:12.5px;">Stop</button>`;
+      list.appendChild(row);
+    });
+    list.querySelectorAll('.stopPromoBtn').forEach(btn=>{
+      btn.onclick = async ()=>{
+        try{ await db.collection('promotions').doc(btn.dataset.pid).delete(); loadActivePromotionsList(); }
+        catch(err){ toast('Failed: ' + err.message); }
+      };
+    });
+  }catch(err){
+    list.innerHTML = `<div class="empty-state">Couldn't load promotions. ${err.message}</div>`;
+  }
+}
 /* ================================================================
    PWA — register service worker (offline shell + installability,
    required for "Add to Home Screen" and for PWABuilder to generate an APK)
@@ -14007,6 +14971,39 @@ window.gzAiRowHTML=function(kind){
 })();
 </script>
 
+<script id="gzWheelAdminJs">
+/* Admin Panel -> 🎲 Wheel: edit the Truth / Dare / Roast lists used by the chat game (saved in settings/truthDare) */
+(function(){
+  var KEYS=[['truth','🎯 Truth questions'],['dare','🔥 Dare'],['roast','🎡 Roast ( {n} = name of the person whose turn it is )']];
+  function $(id){return document.getElementById(id);}
+  function say(m){try{ if(typeof toast==='function') toast(m); }catch(e){}}
+  function fill(L){ KEYS.forEach(function(k){ $('aw_'+k[0]).value=(L[k[0]]||[]).join('\n'); }); }
+  function build(){
+    var c=$('adminWheelContainer'); if(!c||c.dataset.built) return; c.dataset.built='1';
+    c.innerHTML='<p style="font-size:13px;color:var(--text-dim);line-height:1.5;margin:0 0 12px">One line = one question. As soon as you save, all users will get the new questions in the chat game (within 5 min). Leave a list empty to use the default questions.</p>'
+      + KEYS.map(function(k){ return '<div style="font-weight:700;font-size:14px;margin:12px 0 6px">'+k[1]+'</div><textarea id="aw_'+k[0]+'" rows="9" style="width:100%;box-sizing:border-box;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px;font-size:13.5px;line-height:1.5;font-family:inherit;resize:vertical"></textarea>'; }).join('')
+      + '<div style="display:flex;gap:10px;margin-top:14px"><button id="awDef" type="button" style="flex:1;padding:12px;border-radius:12px;border:0;background:var(--surface2);color:var(--text);font-weight:700">Load defaults</button><button id="awSave" type="button" style="flex:1;padding:12px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-weight:700">Save</button></div>';
+    $('awDef').onclick=function(){ fill(window.GZ_GM_DEFAULT||{}); say('Defaults loaded — don\'t forget to press Save'); };
+    $('awSave').onclick=function(){
+      var out={updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+      KEYS.forEach(function(k){ out[k[0]]=$('aw_'+k[0]).value.split('\n').map(function(x){return x.trim();}).filter(Boolean); });
+      $('awSave').disabled=true;
+      db.collection('settings').doc('truthDare').set(out).then(function(){ say('✅ Wheel saved'); }).catch(function(e){ say('Save fail: '+e.message); }).then(function(){ $('awSave').disabled=false; });
+    };
+    db.collection('settings').doc('truthDare').get().then(function(d){
+      var x=d.exists?d.data():{}, D=window.GZ_GM_DEFAULT||{}, L={};
+      KEYS.forEach(function(k){ L[k[0]]=(Array.isArray(x[k[0]])&&x[k[0]].length)?x[k[0]]:(D[k[0]]||[]); });
+      fill(L);
+    }).catch(function(){ fill(window.GZ_GM_DEFAULT||{}); });
+  }
+  document.querySelectorAll('#adminTabs .profile-tab').forEach(function(tab){
+    tab.addEventListener('click',function(){
+      var w=tab.dataset.atab==='wheel', c=$('adminWheelContainer'); if(!c) return;
+      c.classList.toggle('hidden',!w); if(w) build();
+    });
+  });
+})();
+</script>
 <script id="gzSoundbiteJs">
 /* ===== 🎵 Soundbite Roulette / Soundbite Maker =====
    Record (or pick) funny voice notes -> mix with a built-in synthesized beat -> preview -> share.
@@ -14692,7 +15689,7 @@ var ACT={
  bluetick:function(){ window.flMore2.blue(); }, premium:function(){ if(window.gzPremium) window.gzPremium.open(); else soon('Premium'); }, sub:function(){ window.flMore2.tip(); }, dash:function(){clk('studioBtn')}, refs:function(){ window.flMore?window.flMore.openRefs():soon('Referrals'); },
  help:function(){clk('contactUsBtn')}, warn:function(){ window.flMore2.warn(); }, upd:function(){ window.flMore2.update(); }, rate:function(){ window.flMore2.rate(); },
  logout:function(){clk('signOutBtn')},
- perm:function(){clk('permBtn')}, bak:function(){clk('e2eeBackupBtn')}, rest:function(){clk('e2eeRestoreBtn')},
+ admin:function(){clk('adminPanelBtn')}, perm:function(){clk('permBtn')}, bak:function(){clk('e2eeBackupBtn')}, rest:function(){clk('e2eeRestoreBtn')},
  about:function(){clk('aboutUsBtn')}, terms:function(){clk('termsBtn')}, copyr:function(){clk('copyrightBtn')}, shareapp:function(){clk('shareAppBtn')}, del:function(){clk('deleteAccountBtn')},
  wa:function(){ window.open('https://wa.me/?text='+encodeURIComponent('Join me on Gupzy: '+refLink()),'_blank'); }
 };
@@ -14700,7 +15697,7 @@ function refLink(){ try{ if(typeof buildPlayShareLink==='function') return build
 function tile(a,ic,lb,col){ return '<button class="flm-t" data-m="'+a+'" style="background:'+col[0]+';color:'+col[1]+'">'+ic+'<span>'+lb+'</span></button>'; }
 function item(a,ic,lb,cls){ return '<div class="flm-i '+(cls||'')+'" data-m="'+a+'"><span class="flm-ic">'+ic+'</span><span>'+lb+'</span><span class="ch">›</span></div>'; }
 function openMenu(){
-  var c=ch()||{}, av=$('profileAvatarBig');
+  var c=ch()||{}, av=$('profileAvatarBig'), adm=$('adminPanelBtn');
   var h='<div class="flm-h"><h1>Menu</h1><div><button data-m="mail" aria-label="Messages">'+I.mail+'</button><button data-m="bell" aria-label="Notifications">'+I.bell+'</button></div></div>'
   +'<div class="flm-me" data-m="profile"><div class="avatar-big pf-avatar" style="'+esc(av?av.getAttribute('style')||'':'')+'">'+(av?av.innerHTML:'')+'</div><div><b>'+esc(t('profileName'))+'</b><small>'+esc(t('pfFollowers'))+' followers · View your profile</small></div><span class="ch">›</span></div>'
   +'<div class="flm-lbl">Referral link</div><button class="flm-copy" data-m="copy"><span>'+(refLink()?'Copy link':'Coming soon on Google Play')+'</span>'+I.copy+'</button>'
@@ -14712,7 +15709,8 @@ function openMenu(){
   +'</div><div class="flm-sec">ACCOUNT</div>'
   +item('settings',I.set,'Settings &amp; Privacy')+item('interests',I.star,'Your interests')+item('switchacc',I.sw,'Switch Account')+item('pcomp',I.chk,'Profile Completion')
   +item('perm',I.bell,'Notifications &amp; permissions')+item('bak',I.lock,'Chat backup')+item('rest',I.lock,'Restore chat backup')
-    +'<div class="flm-sec">CREATOR</div>'
+  +(adm&&!adm.classList.contains('hidden')?item('admin',I.shield,'Admin Panel'):'')
+  +'<div class="flm-sec">CREATOR</div>'
   +item('premium',I.star,'👑 Gupzy Premium · $3/month')+item('bluetick',I.tick,'Blue Tick Verification')+item('sub',I.tick,'Subscription')+item('dash',I.bar,'Creator Dashboard')+item('refs',I.gift,'Referrals')
   +'<div class="flm-sec">SUPPORT</div>'
   +item('help',I.help,'Support / Help ticket')+item('warn',I.flag,'Warnings')+item('upd',I.dl,'App Update')+item('rate',I.star,'Rate Us')
@@ -15318,6 +16316,109 @@ window.flMore2={saved:function(){open('saved')},followers:function(){open('follo
 })();
 </script>
 
+<!-- ===== ADMIN PANEL: Blue Tick tab ===== -->
+<script id="flBlueAdminJs">
+(function(){
+var $=function(i){return document.getElementById(i)}, box=$('adminBlueContainer'), busy=false;
+if(!box) return;
+function ask(o){ return new Promise(function(res){
+  var ov=document.createElement('div'); ov.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px';
+  var bs='flex:1;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:800;cursor:pointer;color:#fff;';
+  ov.innerHTML='<div style="background:var(--bg);color:var(--text);border-radius:20px;padding:22px;width:100%;max-width:340px;box-shadow:0 10px 40px rgba(0,0,0,.4)"><div style="font-size:19px;font-weight:800;margin-bottom:8px">'+esc(o.title)+'</div><div style="color:var(--text-dim);font-size:15px;line-height:1.45">'+esc(o.msg||'')+'</div>'
+   +(o.input?'<textarea id="flAskIn" maxlength="200" style="width:100%;box-sizing:border-box;margin-top:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);padding:12px;font-size:15px;font-family:inherit;min-height:80px" placeholder="'+esc(o.ph||'')+'"></textarea>':'')
+   +'<div style="display:flex;gap:10px;margin-top:18px"><button data-a="n" style="'+bs+'background:#6b7280">Cancel</button><button data-a="y" style="'+bs+'background:'+(o.danger?'#ef4444':'#16a34a')+'">'+esc(o.ok||'OK')+'</button></div></div>';
+  ov.addEventListener('click',function(e){ var b=e.target.closest('[data-a]'); if(!b) return;
+    if(b.getAttribute('data-a')==='y'){ if(o.input){ var v=(ov.querySelector('#flAskIn').value||'').trim(); if(!v){ ov.querySelector('#flAskIn').focus(); return; } ov.remove(); res(v); } else { ov.remove(); res(true); } }
+    else { ov.remove(); res(o.input?'':false); } });
+  document.body.appendChild(ov);
+}); }
+var MN={jazzcash:'JazzCash',easypaisa:'EasyPaisa',bank:'Bank transfer',payoneer:'Payoneer'};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fs(){return firebase.firestore();}
+function T(m){ try{toast(m)}catch(e){} }
+function av(c){ return '<div class="flp-av">'+(c.logoURL?'<img src="'+esc(c.logoURL)+'" alt="">':esc(((c.name||'?').trim().charAt(0)||'?').toUpperCase()))+'</div>'; }
+function val(id){ var e=$(id); return e?e.value.trim():''; }
+function build(){
+  box.innerHTML='<div class="flp-card"><b>➕ Custom blue tick</b><br><small style="color:var(--text-dim)">Type a channel ID (example: muhammadqasim) and give or remove the blue tick directly.</small>'
+   +'<input class="fl4-ta" id="flbId" style="min-height:0;margin-top:10px" placeholder="Channel ID  (without @)" autocapitalize="off" autocomplete="off">'
+   +'<div class="flp-two"><button class="flp-go" style="background:#16a34a" data-b="give">🔵 Give blue tick</button><button class="flp-go" style="background:#ef4444" data-b="take">Remove blue tick</button></div></div>'
+   +'<div style="margin:18px 2px 6px;font-weight:800">✅ Channels with blue tick</div><div id="flbList"></div>';
+  loadList();
+}
+async function loadCfg(){ try{ var s=await fs().collection('settings').doc('blueTick').get(), d=s.exists?s.data():{}; ['jazzcash','easypaisa','bank','payoneer','title'].forEach(function(k){ var e=$('flbC_'+k); if(e) e.value=d[k]||''; }); }catch(e){} }
+async function saveCfg(){
+  if(busy) return; busy=true; var d={updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+  ['jazzcash','easypaisa','bank','payoneer','title'].forEach(function(k){ d[k]=val('flbC_'+k); });
+  try{ await fs().collection('settings').doc('blueTick').set(d); T('Payment details saved'); }catch(e){ T('Could not save'); }
+  busy=false;
+}
+async function loadPend(){
+  var el=$('flbPend'); if(!el) return;
+  try{
+    var q=await fs().collection('verifyRequests').where('status','==','pending').limit(30).get(), h='';
+    if(q.empty) h='<div class="flp-card">No pending requests.</div>';
+    q.forEach(function(d){ var x=d.data();
+      h+='<div class="flp-card"><b>'+esc(x.name||'')+'</b> <small>@'+esc(x.channelId||'')+' · '+(x.followers||0)+' followers</small><br>'+esc(MN[x.method]||x.method||'')+' · '+(x.region==='intl'?'$'+x.priceUsd:'Rs '+x.amountPkr)+'<br>Txn: <b>'+esc(x.txnId||'')+'</b> · From: '+esc(x.sender||'')+'<br><small>'+esc(x.reason||'')+'</small>'
+       +(x.proofURL?'<br><a href="'+esc(x.proofURL)+'" target="_blank" style="color:var(--accent2)">View screenshot</a>':'')
+       +'<div class="flp-two"><button class="flp-go" style="background:#16a34a" data-b="ok" data-u="'+esc(d.id)+'">Approve</button><button class="flp-go" style="background:#ef4444" data-b="no" data-u="'+esc(d.id)+'">Reject</button></div></div>'; });
+    el.innerHTML=h;
+  }catch(e){ el.innerHTML='<div class="flp-card">Could not load requests.</div>'; }
+}
+async function loadList(){
+  var el=$('flbList'); if(!el) return;
+  try{
+    var q=await fs().collection('channels').where('referredByAdmin','==',true).limit(100).get(), h='';
+    if(q.empty) h='<div class="flp-card">No channel has the blue tick yet.</div>';
+    q.forEach(function(d){ var c=d.data();
+      h+='<div class="flp-r" style="cursor:default">'+av(c)+'<div class="nm">'+esc(c.name||'—')+'<small>@'+esc(c.channelId||'')+'</small></div><button class="flp-go" style="width:auto;padding:9px 14px;font-size:14px;background:#ef4444" data-b="rm" data-u="'+esc(d.id)+'" data-n="'+esc(c.name||'')+'">Remove</button></div>'; });
+    el.innerHTML=h;
+  }catch(e){ el.innerHTML='<div class="flp-card">Could not load the list.</div>'; }
+}
+async function resolve(inp){
+  inp=String(inp||'').trim().replace(/^@/,''); if(!inp||inp.indexOf('/')>=0) return null;
+  var uid=null, tries=[inp]; if(inp.toLowerCase()!==inp) tries.push(inp.toLowerCase());
+  for(var i=0;i<tries.length&&!uid;i++){ try{ var s=await fs().collection('channelIds').doc(tries[i]).get(); if(s.exists) uid=s.data().ownerUid; }catch(e){} }
+  if(!uid){ try{ var s2=await fs().collection('channels').doc(inp).get(); if(s2.exists) uid=inp; }catch(e){} }
+  if(!uid) return null;
+  var c=await fs().collection('channels').doc(uid).get(); return c.exists?{uid:uid,c:c.data()}:null;
+}
+async function setTick(uid,name,on){
+  if(busy) return; busy=true; var FV=firebase.firestore.FieldValue;
+  try{
+    await fs().collection('channels').doc(uid).update({referredByAdmin:on?true:FV.delete()});
+    if(on){ try{ var r=fs().collection('verifyRequests').doc(uid), s=await r.get(); if(s.exists&&s.data().status==='pending') await r.update({status:'approved',reviewedAt:FV.serverTimestamp()}); }catch(e){} }
+    T(on?('🔵 Blue tick given to '+name):('Blue tick removed from '+name));
+  }catch(e){ T('Failed: '+(e.message||'error')); }
+  busy=false; loadPend(); loadList();
+}
+async function custom(on){
+  var inp=val('flbId'); if(!inp){ T('Type a channel ID first'); return; }
+  var r=await resolve(inp); if(!r){ T('No channel found with this ID'); return; }
+  var name=r.c.name||inp;
+  if(on&&r.c.referredByAdmin){ T(name+' already has the blue tick'); return; }
+  if(!on&&!r.c.referredByAdmin){ T(name+' does not have a blue tick'); return; }
+  if(!(await ask({title:on?'Give blue tick?':'Remove blue tick?',msg:'Do you really want to '+(on?'give the blue tick to ':'remove the blue tick from ')+name+' (@'+(r.c.channelId||inp)+')?',ok:on?'Give':'Remove',danger:!on}))) return;
+  await setTick(r.uid,name,on); var e=$('flbId'); if(e) e.value='';
+}
+async function reject(uid){
+  if(busy) return; var why=await ask({title:'Reject request',msg:'Write the reason. The user will see it.',input:true,ph:'Reason…',ok:'Reject',danger:true}); if(!why) return;
+  busy=true;
+  try{ await fs().collection('verifyRequests').doc(uid).update({status:'rejected',rejectReason:why.slice(0,200),reviewedAt:firebase.firestore.FieldValue.serverTimestamp()}); T('Request rejected'); }catch(e){ T('Failed'); }
+  busy=false; loadPend();
+}
+box.addEventListener('click',function(e){
+  var el=e.target.closest('[data-b]'); if(!el) return; var a=el.getAttribute('data-b'), u=el.getAttribute('data-u');
+  if(a==='give') custom(true); else if(a==='take') custom(false);
+  else if(a==='ok') setTick(u,'channel',true);
+  else if(a==='no') reject(u);
+  else if(a==='rm'){ var nm=el.getAttribute('data-n')||'this channel'; ask({title:'Remove blue tick?',msg:'Do you really want to remove the blue tick from '+nm+'?',ok:'Remove',danger:true}).then(function(y){ if(y) setTick(u,nm,false); }); }
+  else if(a==='savecfg') saveCfg();
+});
+document.querySelectorAll('#adminTabs .profile-tab').forEach(function(tab){
+  tab.addEventListener('click',function(){ var w=tab.dataset.atab==='bluetick'; box.classList.toggle('hidden',!w); if(w) build(); });
+});
+})();
+</script>
 
 
 <!-- ===================================================================
@@ -15574,6 +16675,105 @@ try{ if(/[?&]premium=1/.test(location.search)){ var tries=0, iv=setInterval(func
 })();
 </script>
 
+<!-- ===== ADMIN PANEL: Premium tab ===== -->
+<script id="gzPremiumAdminJs">
+(function(){
+var $=function(i){return document.getElementById(i)}, box=$('adminPremiumContainer'), busy=false, DAY=86400000;
+if(!box) return;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fs(){return firebase.firestore();}
+function T(m){ try{toast(m)}catch(e){} }
+function val(id){ var e=$(id); return e?e.value.trim():''; }
+var MN={jazzcash:'JazzCash',easypaisa:'EasyPaisa',bank:'Bank transfer',payoneer:'Payoneer'};
+function av(c){ return '<div class="flp-av">'+(c.logoURL?'<img src="'+esc(c.logoURL)+'" alt="">':esc(((c.name||'?').trim().charAt(0)||'?').toUpperCase()))+'</div>'; }
+function fmt(ms){ return new Date(ms).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}); }
+function build(){
+  box.innerHTML='<div class="flp-card"><b>➕ Give / extend Premium</b><br><small style="color:var(--text-dim)">Type a channel ID (without @) and the number of days.</small>'
+   +'<input class="fl4-ta" id="pmaId" style="min-height:0;margin-top:10px" placeholder="Channel ID" autocapitalize="off" autocomplete="off">'
+   +'<input class="fl4-ta" id="pmaDays" type="number" style="min-height:0;margin-top:8px" value="30" min="1" max="3650">'
+   +'<div class="flp-two"><button class="flp-go" style="background:#16a34a" data-a="give">👑 Give Premium</button><button class="flp-go" style="background:#ef4444" data-a="take">Remove</button></div></div>'
+   +'<div style="margin:18px 2px 6px;font-weight:800">👑 Active Premium members</div><div id="pmaList"></div>';
+  loadList();
+}
+async function loadCfg(){ try{ var s=await fs().collection('settings').doc('premium').get(), d=s.exists?s.data():{}; ['jazzcash','easypaisa','bank','payoneer','title'].forEach(function(k){ var e=$('pmaC_'+k); if(e) e.value=d[k]||''; }); }catch(e){} }
+async function saveCfg(){
+  if(busy) return; busy=true; var d={updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+  ['jazzcash','easypaisa','bank','payoneer','title'].forEach(function(k){ d[k]=val('pmaC_'+k); });
+  try{ await fs().collection('settings').doc('premium').set(d); T('Payment details saved'); }catch(e){ T('Could not save'); }
+  busy=false;
+}
+async function loadPend(){
+  var el=$('pmaPend'); if(!el) return;
+  try{
+    var q=await fs().collection('premiumRequests').where('status','==','pending').limit(30).get(), h='';
+    if(q.empty) h='<div class="flp-card">No pending requests.</div>';
+    q.forEach(function(d){ var x=d.data();
+      h+='<div class="flp-card"><b>'+esc(x.name||'')+'</b> <small>@'+esc(x.channelId||'')+'</small><br>'+esc(MN[x.method]||x.method||'')+' · '+(x.region==='intl'?'$'+x.priceUsd:'Rs '+x.amountPkr)+'<br>Txn: <b>'+esc(x.txnId||'')+'</b> · From: '+esc(x.sender||'')
+       +(x.proofURL?'<br><a href="'+esc(x.proofURL)+'" target="_blank" rel="noopener" style="color:var(--accent2)">View screenshot</a>':'')
+       +'<div class="flp-two"><button class="flp-go" style="background:#16a34a" data-a="ok" data-u="'+esc(d.id)+'" data-d="'+(x.days||30)+'">Approve +'+(x.days||30)+' days</button><button class="flp-go" style="background:#ef4444" data-a="no" data-u="'+esc(d.id)+'">Reject</button></div></div>'; });
+    el.innerHTML=h;
+  }catch(e){ el.innerHTML='<div class="flp-card">Could not load requests.</div>'; }
+}
+async function loadList(){
+  var el=$('pmaList'); if(!el) return;
+  try{
+    var q=await fs().collection('channels').where('premiumUntil','>',Date.now()).limit(100).get(), h='';
+    if(q.empty) h='<div class="flp-card">No active Premium members yet.</div>';
+    q.forEach(function(d){ var c=d.data();
+      h+='<div class="flp-r" style="cursor:default">'+av(c)+'<div class="nm">'+esc(c.name||'—')+'<small>@'+esc(c.channelId||'')+' · until '+fmt(c.premiumUntil)+'</small></div><button class="flp-go" style="width:auto;padding:9px 14px;font-size:14px;background:#ef4444" data-a="rm" data-u="'+esc(d.id)+'">Remove</button></div>'; });
+    el.innerHTML=h;
+  }catch(e){ el.innerHTML='<div class="flp-card">Could not load the list.</div>'; }
+}
+async function resolve(inp){
+  inp=String(inp||'').trim().replace(/^@/,''); if(!inp||inp.indexOf('/')>=0) return null;
+  var uid=null, tries=[inp]; if(inp.toLowerCase()!==inp) tries.push(inp.toLowerCase());
+  for(var i=0;i<tries.length&&!uid;i++){ try{ var s=await fs().collection('channelIds').doc(tries[i]).get(); if(s.exists) uid=s.data().ownerUid; }catch(e){} }
+  if(!uid) return null;
+  var c=await fs().collection('channels').doc(uid).get(); return c.exists?{uid:uid,c:c.data()}:null;
+}
+/* adds `days` on top of whatever is left (never shortens), approves the payment request if there is one */
+async function grant(uid,days,name){
+  if(busy) return; busy=true; var FV=firebase.firestore.FieldValue;
+  try{
+    var s=await fs().collection('channels').doc(uid).get(), cur=(s.exists&&Number(s.data().premiumUntil))||0;
+    var until=Math.max(Date.now(),cur)+days*DAY;
+    await fs().collection('channels').doc(uid).update({premiumUntil:until});
+    try{ var r=fs().collection('premiumRequests').doc(uid), rs=await r.get(); if(rs.exists&&rs.data().status==='pending') await r.update({status:'approved',until:until,reviewedAt:FV.serverTimestamp()}); }catch(e){}
+    T('👑 Premium until '+fmt(until)+(name?' · '+name:''));
+  }catch(e){ T('Failed: '+(e.message||'error')); }
+  busy=false; loadPend(); loadList();
+}
+async function revoke(uid){
+  if(busy) return; busy=true;
+  try{ await fs().collection('channels').doc(uid).update({premiumUntil:0}); T('Premium removed'); }catch(e){ T('Failed: '+(e.message||'error')); }
+  busy=false; loadList();
+}
+async function reject(uid){
+  var why=((await gzPrompt('Reason for rejecting? (the user will see it)','','Reject'))||'').trim(); if(!why||busy) return; busy=true;
+  try{ await fs().collection('premiumRequests').doc(uid).update({status:'rejected',rejectReason:why.slice(0,200),reviewedAt:firebase.firestore.FieldValue.serverTimestamp()}); T('Request rejected'); }catch(e){ T('Failed'); }
+  busy=false; loadPend();
+}
+box.addEventListener('click',function(e){
+  var el=e.target.closest('[data-a]'); if(!el) return; var a=el.getAttribute('data-a'), u=el.getAttribute('data-u');
+  if(a==='give'||a==='take'){
+    var inp=val('pmaId'); if(!inp){ T('Type a channel ID first'); return; }
+    resolve(inp).then(function(r){
+      if(!r){ T('No channel found with this ID'); return; }
+      var nm=r.c.name||inp;
+      if(a==='give'){ var d=parseInt(val('pmaDays'),10); if(!(d>=1&&d<=3650)){ T('Enter days (1–3650)'); return; } gzConfirm('Do you really want to give '+d+' day(s) of Premium to '+nm+'?','Give').then(function(ok){ if(ok) grant(r.uid,d,nm).then(function(){ var x=$('pmaId'); if(x) x.value=''; }); }); }
+      else gzConfirm('Do you really want to remove Premium from '+nm+'?','Remove').then(function(ok){ if(ok) revoke(r.uid); });
+    });
+  }
+  else if(a==='ok') grant(u,parseInt(el.getAttribute('data-d'),10)||30,'');
+  else if(a==='no') reject(u);
+  else if(a==='rm'){ gzConfirm('Do you really want to remove Premium from this member?','Remove').then(function(ok){ if(ok) revoke(u); }); }
+  else if(a==='savecfg') saveCfg();
+});
+document.querySelectorAll('#adminTabs .profile-tab').forEach(function(tab){
+  tab.addEventListener('click',function(){ var w=tab.dataset.atab==='premium'; box.classList.toggle('hidden',!w); if(w) build(); });
+});
+})();
+</script>
 
 <style id="flRingFix">
 /* animated Premium ring stays BEHIND the crown, admin/blue badges, the "+" story button and the change-photo icon */
@@ -15584,6 +16784,43 @@ try{ if(/[?&]premium=1/.test(location.search)){ var tries=0, iv=setInterval(func
 </style>
 <style id="flAiTagFix">.dm-row .tx b .gzai-tag,.dm-row .tx .gzai-tag{display:inline-block!important;width:auto!important;max-width:none;overflow:visible!important;white-space:nowrap;font-size:10px!important;color:#fff!important;padding:1px 6px!important;margin-left:6px}</style>
 
+<!-- ===== ADMIN PANEL: Freeze tab (kill switch) ===== -->
+<script id="gzFreezeAdminJs">
+(function(){
+var box=document.getElementById('adminFreezeContainer'); if(!box) return;
+var busy=false;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function ref(){ return firebase.firestore().collection('settings').doc('appFreeze'); }
+function T(m){ try{toast(m)}catch(e){} }
+async function render(){
+  var d={}; try{ var s=await ref().get({source:'server'}); d=s.exists?s.data():{}; }catch(e){}
+  var on=!!d.on;
+  box.innerHTML='<div style="border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:16px">'
+   +'<div style="font-weight:800;font-size:16px">🧊 Freeze app &amp; chats</div>'
+   +'<div style="font-size:12.5px;color:var(--text-dim);margin:6px 0 12px;line-height:1.6">When ON, all users (web app and Gupchats) see a "Temporarily paused" screen and cannot use anything. Only you (admin) can still use the app. Turn OFF to unfreeze instantly.</div>'
+   +'<div style="font-weight:700;margin-bottom:12px">Status: <span style="color:'+(on?'#ef4444':'#16a34a')+'">'+(on?'FROZEN 🧊':'LIVE ✅')+'</span></div>'
+   +'<textarea id="gzFzMsg" maxlength="200" placeholder="Message shown to users (optional)" style="width:100%;min-height:64px;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit">'+esc(d.message||'')+'</textarea>'
+   +'<button id="gzFzBtn" style="margin-top:12px;width:100%;padding:14px;border:0;border-radius:12px;font-weight:800;font-size:15px;color:#fff;background:'+(on?'#16a34a':'#ef4444')+'">'+(on?'✅ Unfreeze app':'🧊 Freeze app now')+'</button></div>';
+  document.getElementById('gzFzBtn').onclick=async function(){
+    if(busy) return;
+    if(!on && !confirm('Freeze the whole app and all chats for every user?')) return;
+    busy=true;
+    try{
+      await ref().set({ on:!on, message:(document.getElementById('gzFzMsg').value||'').trim(), by:firebase.auth().currentUser.uid, at:firebase.firestore.FieldValue.serverTimestamp() });
+      T(!on?'App frozen 🧊':'App is live again ✅');
+    }catch(e){ T('Could not save'); }
+    busy=false; render();
+  };
+}
+document.querySelectorAll('#adminTabs .profile-tab').forEach(function(tab){
+  tab.addEventListener('click', function(){
+    var f=tab.dataset.atab==='freeze';
+    box.classList.toggle('hidden', !f);
+    if(f) render();
+  });
+});
+})();
+</script>
 <script id="gzFreezeGuard">
 (function(){
 var ADMIN='zLq96Q4K6iNJoUHDxrE0GwBL1vk1', unsub=null, ov=null, bar=null;
