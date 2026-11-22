@@ -3510,5 +3510,48 @@ function boot(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
+<style id="gcBadgeCss">
+.gcb{position:absolute;top:-2px;right:-2px;width:15px;height:15px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:900;z-index:6;line-height:1;box-sizing:content-box}
+.gcb.adm{background:#e0245e}.gcb.blue{background:#1d9bf0}
+.gcb.tier{top:-2px;right:auto;left:-2px;color:#3a2a00}
+.gcb.tier.silver{background:linear-gradient(135deg,#e8e8e8,#b0b0b0)}
+.gcb.tier.gold{background:linear-gradient(135deg,#ffe27a,#d4a017)}
+.gcb.tier.diamond{background:linear-gradient(135deg,#c9f6ff,#4fc3e8);color:#023047}
+.gcb-n{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;margin-left:4px;color:#fff;font-size:9px;font-weight:900;vertical-align:middle}
+.gcb-n.adm{background:#e0245e}.gcb-n.blue{background:#1d9bf0}
+</style>
+<script id="gcBadges">
+/* Admin (A), Blue tick (✓) and follower-tier badges on every avatar and next to names in Gupchats (same rules as the Gupzy app) */
+(function(){
+var ADMIN='zLq96Q4K6iNJoUHDxrE0GwBL1vk1', cache={}, q=false;
+function info(uid){
+  var o=cache[uid]; if(o && Date.now()-o.t<600000) return o.p;
+  var p=db.collection('channels').doc(uid).get().then(function(d){
+    var x=d.exists?d.data():{}; var n=Number(x.subscriberCount)||0;
+    return { kind: uid===ADMIN?'adm':((x.referredByAdmin||Number(x.blueUntil)>Date.now())?'blue':''), tier: n>=10000?'diamond':n>=1000?'gold':n>=100?'silver':'' };
+  }).catch(function(){ delete cache[uid]; return null; });
+  cache[uid]={t:Date.now(),p:p}; return p;
+}
+function avHTML(i){ return (i.kind?'<div class="gcb '+i.kind+'">'+(i.kind==='adm'?'A':'✓')+'</div>':'')+(i.tier?'<div class="gcb tier '+i.tier+'">A</div>':''); }
+function nameHTML(i){ return i.kind?'<span class="gcb-n '+i.kind+'">'+(i.kind==='adm'?'A':'✓')+'</span>':''; }
+function run(){
+  q=false; if(typeof me==='undefined'||!me||typeof db==='undefined') return;
+  document.querySelectorAll('[data-pmu]:not([data-gcb])').forEach(function(el){
+    var u=el.getAttribute('data-pmu'); if(!u) return; el.setAttribute('data-gcb','1');
+    info(u).then(function(i){ if(!i){ el.removeAttribute('data-gcb'); return; } if(!el.querySelector('.gcb')){ var h=avHTML(i); if(h) el.insertAdjacentHTML('beforeend',h); } });
+  });
+  document.querySelectorAll('.row[data-peer] .rn:not([data-gcn])').forEach(function(el){
+    var u=el.closest('.row').getAttribute('data-peer'); if(!u) return; el.setAttribute('data-gcn','1');
+    info(u).then(function(i){ if(!i){ el.removeAttribute('data-gcn'); return; } var h=nameHTML(i); if(h && !el.querySelector('.gcb-n')) el.insertAdjacentHTML('beforeend',h); });
+  });
+  var hn=document.getElementById('cName');
+  if(hn && typeof cur!=='undefined' && cur && cur.peer && !cur.group && cur.peer.uid && !hn.querySelector('.gcb-n') && hn.__gcbB!==cur.peer.uid){
+    var pu=cur.peer.uid; hn.__gcbB=pu;
+    info(pu).then(function(i){ hn.__gcbB=null; if(!i) return; var h=nameHTML(i); if(h && cur && cur.peer && cur.peer.uid===pu && !hn.querySelector('.gcb-n')) hn.insertAdjacentHTML('beforeend',h); });
+  }
+}
+try{ new MutationObserver(function(){ if(!q){ q=true; setTimeout(run,150); } }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+})();
+</script>
 </body>
 </html>

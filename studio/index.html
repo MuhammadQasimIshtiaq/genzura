@@ -618,7 +618,7 @@ function analytics(){
 async function recentFollowers(list){
   const box=el('stRecentF'); if(!box) return;
   if(!list.length){ box.innerHTML='<div class="st-empty">No followers yet</div>'; return; }
-  const rows=await Promise.all(list.map(async s=>{ let nm='User'; try{ const d=await db.collection('channels').doc(s.subscriberId).get(); if(d.exists) nm=d.data().name||nm; }catch(e){} return '<div class="st-vrow"><div class="st-vt"><b>'+E(nm)+'</b></div><span class="st-sub">'+ago(s.joinedAt)+'</span></div>'; }));
+  const rows=await Promise.all(list.map(async s=>{ let nm='User', bd=''; try{ const d=await db.collection('channels').doc(s.subscriberId).get(); if(d.exists){ nm=d.data().name||nm; try{ bd=window.__stBadgeHTML(d.data(), s.subscriberId); }catch(e){} } }catch(e){} return '<div class="st-vrow"><div class="st-vt"><b>'+E(nm)+bd+'</b></div><span class="st-sub">'+ago(s.joinedAt)+'</span></div>'; }));
   const b2=el('stRecentF'); if(b2) b2.innerHTML=rows.join('');
 }
 function community(){
@@ -977,6 +977,46 @@ function boot(){
   }catch(e){ setTimeout(boot,500); }
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<style id="stBadgeCss">
+#stAvBtn,#atStudio .st-chan .av,.st-sidechan .av,#stSideChan .av{position:relative;overflow:visible!important}
+#stAvBtn img,#atStudio .st-chan .av img,.st-sidechan .av img,#stSideChan .av img{border-radius:50%}
+.stb{position:absolute;top:-2px;right:-2px;width:15px;height:15px;border-radius:50%;border:2px solid var(--bg,#fff);display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:900;z-index:6;line-height:1;box-sizing:content-box}
+.st-chan .av .stb,#stSideChan .av .stb{width:22px;height:22px;font-size:13px}
+.stb.adm{background:#e0245e}.stb.blue{background:#1d9bf0}
+.stb.tier{right:auto;left:-2px;color:#3a2a00}
+.stb.tier.silver{background:linear-gradient(135deg,#e8e8e8,#b0b0b0)}
+.stb.tier.gold{background:linear-gradient(135deg,#ffe27a,#d4a017)}
+.stb.tier.diamond{background:linear-gradient(135deg,#c9f6ff,#4fc3e8);color:#023047}
+.stbn{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;margin-left:5px;color:#fff;font-size:10px;font-weight:900;vertical-align:middle}
+.stbn.adm{background:#e0245e}.stbn.blue{background:#1d9bf0}
+</style>
+<script id="stBadges">
+/* Admin (A), Blue tick (✓) and follower-tier badges on the channel avatar and next to names in Gupzy Studio */
+(function(){
+var ADMIN='zLq96Q4K6iNJoUHDxrE0GwBL1vk1';
+function kind(x,uid){ return uid===ADMIN?'adm':((x&&(x.referredByAdmin||Number(x.blueUntil)>Date.now()))?'blue':''); }
+function tier(x){ var n=Number(x&&x.subscriberCount)||0; return n>=10000?'diamond':n>=1000?'gold':n>=100?'silver':''; }
+window.__stBadgeHTML=function(x,uid){ var k=kind(x,uid); return k?'<span class="stbn '+k+'">'+(k==='adm'?'A':'✓')+'</span>':''; };
+function avHTML(x,uid){ var k=kind(x,uid), t=tier(x); return (k?'<div class="stb '+k+'">'+(k==='adm'?'A':'✓')+'</div>':'')+(t?'<div class="stb tier '+t+'">A</div>':''); }
+var q=false;
+function run(){
+  q=false;
+  try{
+    if(typeof currentUser==='undefined'||!currentUser||typeof currentChannel==='undefined'||!currentChannel) return;
+    var uid=currentUser.uid, h=avHTML(currentChannel,uid), nb=window.__stBadgeHTML(currentChannel,uid);
+    document.querySelectorAll('#stAvBtn,.st-chan .av,#stSideChan .av,.st-sidechan .av').forEach(function(el){
+      if(!el.querySelector('.stb') && h) el.insertAdjacentHTML('beforeend',h);
+    });
+    if(nb){
+      document.querySelectorAll('.st-chan > div:nth-child(2) > div:first-child,#stSideChan span').forEach(function(el){
+        if(!el.querySelector('.stbn')) el.insertAdjacentHTML('beforeend',nb);
+      });
+    }
+  }catch(e){}
+}
+try{ new MutationObserver(function(){ if(!q){ q=true; setTimeout(run,100); } }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
 })();
 </script>
 </body></html>

@@ -6,7 +6,7 @@
    - Page (index.html): network-first, but if the network is slow (4 sec) the cached copy is shown right away.
    - Static files like icons/manifest: cache-first + refresh in the background (instant load). */
 
-const CACHE_NAME = 'gupzy-shell-v203';
+const CACHE_NAME = 'gupzy-shell-v204';
 const APP_SHELL = [
   './',
   './icon-192.png',

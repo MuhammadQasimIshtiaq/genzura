@@ -5527,7 +5527,7 @@ function renderComments(comments){
   comments.forEach(cm=>{
     c.insertAdjacentHTML('beforeend', `
       <div class="comment-item">
-        <div class="avatar" style="background:${colorFor(cm.authorName)}">${cm.authorLogo ? `<img src="${cm.authorLogo}">` : initials(cm.authorName)}</div>
+        <div class="avatar" data-bduid="${esc(cm.authorId||'')}" style="background:${colorFor(cm.authorName)}">${cm.authorLogo ? `<img src="${cm.authorLogo}">` : initials(cm.authorName)}</div>
         <div><div class="c-name">${gzEsc(cm.authorName)}${cm.creatorHeart ? ' <span title="Loved by creator">❤️</span>' : ''}</div><div class="c-text">${gzEsc(cm.text)}</div><div class="c-meta">${timeAgo(cm.createdAt)}${(currentUser && cm.authorId!==currentUser.uid) ? ' <a class="gz-rep" data-vcrep="'+gzEsc(cm.id)+'">🚩 Report</a>' : ''}</div></div>
       </div>`);
     applyChannelBadgeToAvatar(cm.authorId, c.lastElementChild.querySelector('.avatar'));
@@ -7775,7 +7775,7 @@ function renderTags(){
 function tpRender(list,msg){
   const L=$('igTpL');
   if(!list.length){L.innerHTML='<div class="ig-empty">'+esc(msg||'Search for someone to tag.')+'</div>';return;}
-  L.innerHTML=list.map(u=>`<div class="ig-tpi ${tagged.some(t=>t.uid===u.uid)?'sel':''}" data-u="${esc(u.uid)}"><div class="ig-av" style="width:40px;height:40px;background:${u.logo?'transparent':colorFor(u.name)}">${av(u.name,u.logo)}</div><div><b>${esc(u.name)}</b>${u.handle?`<small>@${esc(u.handle)}</small>`:''}</div></div>`).join('');
+  L.innerHTML=list.map(u=>`<div class="ig-tpi ${tagged.some(t=>t.uid===u.uid)?'sel':''}" data-u="${esc(u.uid)}"><div class="ig-av" data-bduid="${esc(u.uid||'')}" style="width:40px;height:40px;background:${u.logo?'transparent':colorFor(u.name)}">${av(u.name,u.logo)}</div><div><b>${esc(u.name)}</b>${u.handle?`<small>@${esc(u.handle)}</small>`:''}</div></div>`).join('');
   tpRender.cur=list;
 }
 tpRender.cur=[];
@@ -8073,7 +8073,7 @@ async function loadFollowing(){
   return followList;
 }
 function renderPeople(arr,title){
-  $('ncList').innerHTML=(title?`<div class="ig-sec">${title}</div>`:'')+(arr.length?arr.map(p=>`<div class="dm-row" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,46)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b></div></div>`).join(''):'<div class="ig-empty">No one found.</div>');
+  $('ncList').innerHTML=(title?`<div class="ig-sec">${title}</div>`:'')+(arr.length?arr.map(p=>`<div class="dm-row" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b></div></div>`).join(''):'<div class="ig-empty">No one found.</div>');
 }
 let contactPeople=null;
 async function loadContactPeople(){
@@ -8154,7 +8154,7 @@ $('ncBack').onclick=()=>$('igNc').classList.remove('show');
   function rows(people){
     if(!people.length) return '<div class="ig-empty">None of your contacts are on Gupzy yet.<br>Invite them!</div>';
     const ok = people.filter(p=>p.mutual), wait = people.filter(p=>!p.mutual);
-    const row = (p,can)=>`<div class="dm-row" ${can?`data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}"`:''}>${avbox(p.name,p.logo,46)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b><span style="font-size:12px;opacity:.7">${can?'Tap to chat · call from the chat':'Waiting: they must also sync contacts and have your number'}</span></div></div>`;
+    const row = (p,can)=>`<div class="dm-row" ${can?`data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}"`:''}>${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b><span style="font-size:12px;opacity:.7">${can?'Tap to chat · call from the chat':'Waiting: they must also sync contacts and have your number'}</span></div></div>`;
     return (ok.length?`<div class="ig-sec">Contacts you can chat &amp; call (${ok.length})</div>`+ok.map(p=>row(p,true)).join(''):'')
          + (wait.length?`<div class="ig-sec">On Gupzy, not unlocked yet (${wait.length})</div>`+wait.map(p=>row(p,false)).join(''):'');
   }
@@ -8597,7 +8597,7 @@ let aSel={},aQt;
 function gaCount(){$('gaGo').textContent='Add ('+Object.keys(aSel).length+')';}
 function gaRender(arr,title){
   const have=new Set((chats[openId]||{}).members||[]);arr=arr.filter(p=>!have.has(p.id));
-  $('gaList').innerHTML=(title?`<div class="ig-sec">${title}</div>`:'')+(arr.length?arr.map(p=>`<div class="dm-row ${aSel[p.id]?'gsel':''}" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,46)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b></div></div>`).join(''):'<div class="ig-empty">No one found.</div>');
+  $('gaList').innerHTML=(title?`<div class="ig-sec">${title}</div>`:'')+(arr.length?arr.map(p=>`<div class="dm-row ${aSel[p.id]?'gsel':''}" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b></div></div>`).join(''):'<div class="ig-empty">No one found.</div>');
 }
 async function openAddMembers(){
   aSel={};gaCount();$('gaQ').value='';$('igGa').classList.add('show');
@@ -13829,7 +13829,7 @@ window.gzAiRowHTML=function(kind){
     var blocked=false; try{ blocked=isBlockedUid(p.id); }catch(e){}
     var ttlTxt='Off'; try{ ttlTxt=window.__gz2.label(); }catch(e){}
     var logo=(p.logo&&/^https:\/\//.test(p.logo))?p.logo:'';
-    var h='<div class="ci-hero"><div class="ci-av">'+(logo?'<img src="'+esc(logo)+'" alt="">':esc((p.name||'U').trim().charAt(0).toUpperCase()))+'</div>'
+    var h='<div class="ci-hero"><div class="ci-av"'+(p.group?'':' data-bduid="'+esc(p.id||'')+'"')+'>'+(logo?'<img src="'+esc(logo)+'" alt="">':esc((p.name||'U').trim().charAt(0).toUpperCase()))+'</div>'
       +'<div class="ci-nm">'+esc(shownName())+'</div><div class="ci-sub">'+((C.nicks&&C.nicks[p.id])?esc(p.name||'')+' · ':'')+'🔒 End-to-end encrypted</div></div>'
       +'<div class="ci-quick"><button class="ci-q" data-a="profile"><i>👤</i>Profile</button><button class="ci-q" data-a="nick"><i>Aa</i>Nickname</button><button class="ci-q" data-a="search"><i>🔍</i>Search</button><button class="ci-q" data-a="mute"><i>'+(muted?'🔔':'🔕')+'</i>'+(muted?'Unmute':'Mute')+'</button></div>'
       +'<div class="ci-sec">Chat info</div>'
