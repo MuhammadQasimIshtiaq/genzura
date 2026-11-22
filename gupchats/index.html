@@ -3526,7 +3526,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 var ADMIN='zLq96Q4K6iNJoUHDxrE0GwBL1vk1', cache={}, q=false;
 function info(uid){
   var o=cache[uid]; if(o && Date.now()-o.t<600000) return o.p;
-  var p=db.collection('channels').doc(uid).get().then(function(d){
+  var p=firebase.firestore().collection('channels').doc(uid).get().then(function(d){
     var x=d.exists?d.data():{}; var n=Number(x.subscriberCount)||0;
     return { kind: uid===ADMIN?'adm':((x.referredByAdmin||Number(x.blueUntil)>Date.now())?'blue':''), tier: n>=10000?'diamond':n>=1000?'gold':n>=100?'silver':'' };
   }).catch(function(){ delete cache[uid]; return null; });
@@ -3535,7 +3535,7 @@ function info(uid){
 function avHTML(i){ return (i.kind?'<div class="gcb '+i.kind+'">'+(i.kind==='adm'?'A':'✓')+'</div>':'')+(i.tier?'<div class="gcb tier '+i.tier+'">A</div>':''); }
 function nameHTML(i){ return i.kind?'<span class="gcb-n '+i.kind+'">'+(i.kind==='adm'?'A':'✓')+'</span>':''; }
 function run(){
-  q=false; if(typeof me==='undefined'||!me||typeof db==='undefined') return;
+  q=false; if(typeof me==='undefined'||!me||typeof firebase==='undefined') return;
   document.querySelectorAll('[data-pmu]:not([data-gcb])').forEach(function(el){
     var u=el.getAttribute('data-pmu'); if(!u) return; el.setAttribute('data-gcb','1');
     info(u).then(function(i){ if(!i){ el.removeAttribute('data-gcb'); return; } if(!el.querySelector('.gcb')){ var h=avHTML(i); if(h) el.insertAdjacentHTML('beforeend',h); } });
