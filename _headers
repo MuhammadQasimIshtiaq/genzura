@@ -12,3 +12,8 @@
 
 /gupmesh/*
   Cache-Control: no-cache, must-revalidate
+
+/gupcut/
+  Cache-Control: no-cache, must-revalidate
+/gupcut/index.html
+  Cache-Control: no-cache, must-revalidate

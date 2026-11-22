@@ -9,6 +9,11 @@ export default {
       const target = new URL('https://arain-tube-672a1.firebaseapp.com' + p + url.search);
       return fetch(new Request(target, request));
     }
+    /* gupcut.gupzy.com: home page is the Gupcut editor, with its own icons */
+    if (url.hostname.startsWith('gupcut.')) {
+      if (p === '/' || p === '/index.html') return env.ASSETS.fetch(new Request(url.origin + '/gupcut/' + url.search, request));
+      if (/^\/(favicon\.ico|favicon-(32|48|96)\.png|apple-touch-icon\.png|icon-(192|512)\.png)$/.test(p)) return env.ASSETS.fetch(new Request(url.origin + '/gupcut' + p, request));
+    }
     /* studio.gupzy.com: same site files, the home page is the Studio app */
     if (url.hostname.startsWith('studio.') && (p === '/' || p === '/index.html')) {
       return env.ASSETS.fetch(new Request(url.origin + '/studio/' + url.search, request));
