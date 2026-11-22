@@ -3535,7 +3535,7 @@ function info(uid){
 function avHTML(i){ return (i.kind?'<div class="gcb '+i.kind+'">'+(i.kind==='adm'?'A':'✓')+'</div>':'')+(i.tier?'<div class="gcb tier '+i.tier+'">A</div>':''); }
 function nameHTML(i){ return i.kind?'<span class="gcb-n '+i.kind+'">'+(i.kind==='adm'?'A':'✓')+'</span>':''; }
 function run(){
-  q=false; if(typeof me==='undefined'||!me||typeof firebase==='undefined') return;
+  q=false; try{ if(typeof firebase==='undefined'||!firebase.auth().currentUser) return; }catch(e){ return; } /* the app's own variables are private, so only the global firebase login is used */
   document.querySelectorAll('[data-pmu]:not([data-gcb])').forEach(function(el){
     var u=el.getAttribute('data-pmu'); if(!u) return; el.setAttribute('data-gcb','1');
     info(u).then(function(i){ if(!i){ el.removeAttribute('data-gcb'); return; } if(!el.querySelector('.gcb')){ var h=avHTML(i); if(h) el.insertAdjacentHTML('beforeend',h); } });
@@ -3544,10 +3544,12 @@ function run(){
     var u=el.closest('.row').getAttribute('data-peer'); if(!u) return; el.setAttribute('data-gcn','1');
     info(u).then(function(i){ if(!i){ el.removeAttribute('data-gcn'); return; } var h=nameHTML(i); if(h && !el.querySelector('.gcb-n')) el.insertAdjacentHTML('beforeend',h); });
   });
-  var hn=document.getElementById('cName');
-  if(hn && typeof cur!=='undefined' && cur && cur.peer && !cur.group && cur.peer.uid && !hn.querySelector('.gcb-n') && hn.__gcbB!==cur.peer.uid){
-    var pu=cur.peer.uid; hn.__gcbB=pu;
-    info(pu).then(function(i){ hn.__gcbB=null; if(!i) return; var h=nameHTML(i); if(h && cur && cur.peer && cur.peer.uid===pu && !hn.querySelector('.gcb-n')) hn.insertAdjacentHTML('beforeend',h); });
+  var hn=document.getElementById('cName'), ha=document.querySelector('#cAv .avw[data-pmu]');
+  if(hn && ha && !hn.querySelector('.gcb-n')){
+    var pu=ha.getAttribute('data-pmu');
+    if(pu && hn.__gcbB!==pu){ hn.__gcbB=pu;
+      info(pu).then(function(i){ hn.__gcbB=null; if(!i) return; var h=nameHTML(i); var cu=document.querySelector('#cAv .avw[data-pmu]'); if(h && cu && cu.getAttribute('data-pmu')===pu && !hn.querySelector('.gcb-n')) hn.insertAdjacentHTML('beforeend',h); });
+    }
   }
 }
 try{ new MutationObserver(function(){ if(!q){ q=true; setTimeout(run,150); } }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
