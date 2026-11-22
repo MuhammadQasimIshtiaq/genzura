@@ -790,43 +790,23 @@ async function startWithdraw(){
 function openApply(after){
   if(isApk()){ openExternal(location.origin + (ST_SUB ? '/' : '/studio/') + '?apply=1'); toast('Opening the application in your browser…'); return; }
   const c = currentChannel || {};
-  let phoneOk=false, confirmation=null, cnicFile=null, local=true;
+  let local=true;
   modal('<button class="st-x" id="apBack" style="font-size:22px;background:none;border:0;color:inherit;cursor:pointer">&#8592; Back</button><h1>Payment details</h1><div class="hint">One-time form &mdash; you fill it only once</div>'
    +'<label class="f">Channel</label><div class="ro">'+E(c.name||'')+' (@'+E(c.channelId||'')+')</div>'
-   +'<label class="f">Phone number *</label><div class="rw"><input type="tel" id="apPhone" placeholder="+92 300 1234567"><button class="mini" id="apSend">Send OTP</button></div><div class="hint">Include your country code, e.g. +92 for Pakistan.</div>'
-   +'<div id="apOtpBox" style="display:none"><label class="f">Enter OTP *</label><div class="rw"><input type="text" id="apOtp" placeholder="6-digit code"><button class="mini" id="apVerify">Verify</button></div></div><div id="apPhoneOk" style="display:none;color:var(--green);font-weight:600;font-size:13px;margin-top:8px">&#10003; Phone number verified</div>'
    +'<label class="f">Gender</label><div class="ro" style="color:var(--text-dim)">'+E(c.gender||'Not set — please add this in Edit Channel (Gupzy) first')+'</div>'
    +'<label class="f">Country</label><div class="ro" style="color:var(--text-dim)">'+E(c.country||'Not set — please add this in Edit Channel (Gupzy) first')+'</div>'
-   +'<label class="f">Address *</label><textarea id="apAddr" placeholder="Full residential address"></textarea>'
-   +'<label class="f">CNIC / National ID number *</label><input type="text" id="apCnic" placeholder="e.g. 12345-1234567-1">'
-   +'<label class="f">CNIC photo (front side) *</label><input type="file" id="apPhoto" accept="image/*">'
    +'<label class="f">Payment method *</label><div class="opt sel" data-pay="local"><div><b>Pakistan &mdash; Local</b><span>Bank, JazzCash, or EasyPaisa</span></div></div><div class="opt" data-pay="intl"><div><b>International</b><span>Payoneer only</span></div></div>'
    +'<div id="apLocal"><label class="f">Bank / Service name *</label><input type="text" id="apBank" placeholder="e.g. JazzCash, EasyPaisa, HBL, UBL, Meezan Bank..."><label class="f">Account title *</label><input type="text" id="apTitle"><label class="f">Account / mobile number *</label><input type="text" id="apNum"></div>'
    +'<div id="apIntl" style="display:none"><label class="f">Payoneer email or customer ID *</label><input type="text" id="apPay"></div>'
    +'<button class="st-btn pri" id="apSubmit" disabled style="margin-top:22px;width:100%;background:var(--blue);color:#fff;border:0;border-radius:22px;padding:14px;font-size:16px;font-weight:700">Save &amp; request withdrawal</button><div class="hint" id="apMsg"></div>');
   const g=id=>el(id), val=id=>g(id).value.trim();
-  function check(){ const pay = local ? (val('apBank')&&val('apTitle')&&val('apNum')) : val('apPay'); g('apSubmit').disabled = !(phoneOk && val('apAddr') && val('apCnic') && cnicFile && pay); }
-  ['apAddr','apCnic','apBank','apTitle','apNum','apPay'].forEach(id=>g(id).addEventListener('input',check));
-  g('apPhoto').addEventListener('change',e=>{ cnicFile=e.target.files[0]||null; check(); });
+  function check(){ const pay = local ? (val('apBank')&&val('apTitle')&&val('apNum')) : val('apPay'); g('apSubmit').disabled = !pay; }
+  ['apBank','apTitle','apNum','apPay'].forEach(id=>g(id).addEventListener('input',check));
   g('apBack').onclick=closeModal;
   document.querySelectorAll('#stModal [data-pay]').forEach(o=>o.onclick=()=>{ document.querySelectorAll('#stModal [data-pay]').forEach(x=>x.classList.remove('sel')); o.classList.add('sel'); local=o.dataset.pay==='local'; g('apLocal').style.display=local?'':'none'; g('apIntl').style.display=local?'none':''; check(); });
-  g('apSend').onclick=async()=>{
-    const ph=val('apPhone'); if(!ph.startsWith('+')){ toast('Include country code, e.g. +92...'); return; }
-    const b=g('apSend'); b.disabled=true; b.textContent='Sending...';
-    try{ if(!window.apRecaptcha) window.apRecaptcha=new firebase.auth.RecaptchaVerifier('recaptcha-container',{size:'invisible'}); confirmation=await currentUser.linkWithPhoneNumber(ph,window.apRecaptcha); g('apOtpBox').style.display=''; toast('OTP sent!'); }
-    catch(err){ toast('Failed to send OTP: '+((err.code==='auth/credential-already-in-use'||err.code==='auth/provider-already-linked')?'This phone number is already linked to an account.':err.message)); }
-    finally{ b.disabled=false; b.textContent='Send OTP'; }
-  };
-  g('apVerify').onclick=async()=>{
-    const code=val('apOtp'); if(!code||!confirmation){ toast('Enter the OTP first'); return; }
-    const b=g('apVerify'); b.disabled=true; b.textContent='Verifying...';
-    try{ await confirmation.confirm(code); phoneOk=true; g('apOtpBox').style.display='none'; g('apPhoneOk').style.display='block'; g('apPhone').disabled=true; g('apSend').disabled=true; toast('Phone verified!'); check(); }
-    catch(err){ toast('Invalid OTP: '+err.message); } finally{ b.disabled=false; b.textContent='Verify'; }
-  };
   g('apSubmit').onclick=async()=>{
     const b=g('apSubmit'); b.disabled=true; g('apMsg').textContent='Submitting...';
-    let photoURL=''; try{ photoURL=await uploadToCloudinary(cnicFile,'cnic_'+currentUser.uid+'_'+Date.now()+'.jpg'); }catch(err){ toast('CNIC photo upload failed: '+err.message); b.disabled=false; g('apMsg').textContent=''; return; }
-    const data={ uid:currentUser.uid, channelId:c.channelId||null, channelName:c.name||'', phone:val('apPhone'), gender:c.gender||null, country:c.country||null, address:val('apAddr'), cnic:val('apCnic'), cnicPhotoURL:photoURL, paymentType:local?'local':'international', bankName:local?val('apBank'):null, accountTitle:local?val('apTitle'):null, accountNumber:local?val('apNum'):null, payoneerId:!local?val('apPay'):null, status:'approved', submittedAt:firebase.firestore.FieldValue.serverTimestamp() };
+    const data={ uid:currentUser.uid, channelId:c.channelId||null, channelName:c.name||'', gender:c.gender||null, country:c.country||null, paymentType:local?'local':'international', bankName:local?val('apBank'):null, accountTitle:local?val('apTitle'):null, accountNumber:local?val('apNum'):null, payoneerId:!local?val('apPay'):null, status:'approved', submittedAt:firebase.firestore.FieldValue.serverTimestamp() };
     try{ await db.collection('monetization_applications').doc(currentUser.uid).set(data); S.app=data; closeModal(); if(after) await after(data); }
     catch(err){ toast('Submission failed: '+err.message); b.disabled=false; g('apMsg').textContent=''; }
   };

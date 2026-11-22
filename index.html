@@ -1120,7 +1120,7 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
       Sign in with Google
     </button>
     <p class="login-note" id="loginNote">Sign in with your real Google account.</p>
-    <p class="login-about"><b>Gupzy</b> is a video-sharing and social app: watch videos and reels, create your channel, share stories and photos, and chat with friends. Signing in with Google is only used to create and secure your Gupzy account.<br><a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>·<a href="terms.html" target="_blank" rel="noopener">Terms</a>·<a href="about.html" target="_blank" rel="noopener">About Gupzy</a></p>
+    <p class="login-about"><b>Gupzy</b> is a video-sharing and social app: watch videos and reels, create your channel, share stories and photos, and chat with friends. Signing in with Google is only used to create and secure your Gupzy account.<br><a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>·<a href="terms.html" target="_blank" rel="noopener">Terms</a>·<a href="about.html" target="_blank" rel="noopener">About Gupzy</a> &middot; <a href="monetization.html" target="_blank" rel="noopener">Monetization</a></p>
     <p class="login-error hidden" id="loginError"></p>
   </div>
 
@@ -1235,6 +1235,7 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
     </div>
   </div>
 
+  <div id="recaptcha-container"></div>
   <!-- monetization application screen -->
   <div id="monetizeScreen" class="hidden">
     <div class="cc-header"><h1>Monetization Application</h1><p>Complete all steps to submit your application</p></div>
@@ -1245,24 +1246,6 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
       </div>
 
       <div class="field">
-        <label>Phone number *</label>
-        <div style="display:flex;gap:8px;">
-          <input type="tel" id="monPhone" placeholder="+92 300 1234567" style="flex:1;">
-          <button class="join-btn-small" id="monSendOtpBtn" style="padding:0 16px;white-space:nowrap;">Send OTP</button>
-        </div>
-        <div class="hint">Include your country code, e.g. +92 for Pakistan.</div>
-      </div>
-      <div class="field hidden" id="monOtpField">
-        <label>Enter OTP *</label>
-        <div style="display:flex;gap:8px;">
-          <input type="text" id="monOtpInput" placeholder="6-digit code" style="flex:1;">
-          <button class="join-btn-small" id="monVerifyOtpBtn" style="padding:0 16px;white-space:nowrap;">Verify</button>
-        </div>
-      </div>
-      <div class="field" id="monPhoneVerifiedNote" style="display:none;color:var(--green);font-size:12.5px;font-weight:600;">✓ Phone number verified</div>
-      <div id="recaptcha-container"></div>
-
-      <div class="field">
         <label>Gender</label>
         <div id="monGenderDisplay" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px 13px;font-size:14px;color:var(--text-dim);">—</div>
       </div>
@@ -1270,10 +1253,6 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
         <label>Country</label>
         <div id="monCountryDisplay" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px 13px;font-size:14px;color:var(--text-dim);">—</div>
       </div>
-
-      <div class="field"><label>Address *</label><textarea id="monAddress" placeholder="Full residential address"></textarea></div>
-      <div class="field"><label>CNIC / National ID number *</label><input type="text" id="monCnic" placeholder="e.g. 12345-1234567-1"></div>
-      <div class="field"><label>CNIC photo (front side) *</label><input type="file" id="monCnicPhoto" accept="image/*" style="padding:10px;"></div>
 
       <div class="field">
         <label>Payment method *</label>
@@ -5565,8 +5544,6 @@ async function postComment(){
    MONETIZATION APPLICATION
 ================================================================ */
 const monetizeScreen = document.getElementById('monetizeScreen');
-let monPhoneVerified = false;
-let monConfirmationResult = null;
 
 function openMonetizeScreen(){
   document.getElementById('monChannelDisplay').textContent = `${currentChannel.name} (@${currentChannel.channelId})`;
@@ -5587,90 +5564,32 @@ document.querySelectorAll('#monPaymentType .radio-opt').forEach(r=>{
   });
 });
 
-document.getElementById('monSendOtpBtn').addEventListener('click', async ()=>{
-  const phone = document.getElementById('monPhone').value.trim();
-  if(!phone.startsWith('+')){ toast('Include country code, e.g. +92...'); return; }
-  const btn = document.getElementById('monSendOtpBtn'); btn.disabled = true; btn.textContent = 'Sending...';
-  try{
-    if(!window.monRecaptchaVerifier){
-      window.monRecaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'invisible' });
-    }
-    monConfirmationResult = await currentUser.linkWithPhoneNumber(phone, window.monRecaptchaVerifier);
-    document.getElementById('monOtpField').classList.remove('hidden');
-    toast('OTP sent!');
-  }catch(err){
-    let msg = err.message;
-    if(err.code === 'auth/credential-already-in-use' || err.code === 'auth/provider-already-linked'){
-      msg = 'This phone number is already linked to an account.';
-    }
-    toast('Failed to send OTP: ' + msg);
-  }finally{
-    btn.disabled = false; btn.textContent = 'Send OTP';
-  }
-});
-
-document.getElementById('monVerifyOtpBtn').addEventListener('click', async ()=>{
-  const code = document.getElementById('monOtpInput').value.trim();
-  if(!code || !monConfirmationResult){ toast('Enter the OTP first'); return; }
-  const btn = document.getElementById('monVerifyOtpBtn'); btn.disabled = true; btn.textContent = 'Verifying...';
-  try{
-    await monConfirmationResult.confirm(code);
-    monPhoneVerified = true;
-    document.getElementById('monOtpField').classList.add('hidden');
-    document.getElementById('monPhoneVerifiedNote').style.display = 'block';
-    document.getElementById('monPhone').disabled = true;
-    document.getElementById('monSendOtpBtn').disabled = true;
-    toast('Phone verified!');
-    validateMonForm();
-  }catch(err){
-    toast('Invalid OTP: ' + err.message);
-  }finally{
-    btn.disabled = false; btn.textContent = 'Verify';
-  }
-});
-
-let monCnicFile = null;
-document.getElementById('monCnicPhoto').addEventListener('change', e=>{
-  monCnicFile = e.target.files[0] || null;
-  validateMonForm();
-});
-
-['monAddress','monCnic','monBankName','monAccountTitle','monAccountNumber','monPayoneerId'].forEach(id=>{
+['monBankName','monAccountTitle','monAccountNumber','monPayoneerId'].forEach(id=>{
   const el = document.getElementById(id);
   if(el) el.addEventListener('input', validateMonForm);
 });
 
 function validateMonForm(){
   const isLocal = document.querySelector('#monPaymentType input:checked').value === 'local';
-  const address = document.getElementById('monAddress').value.trim();
-  const cnic = document.getElementById('monCnic').value.trim();
   let paymentOk = false;
   if(isLocal){
     paymentOk = document.getElementById('monBankName').value.trim() && document.getElementById('monAccountTitle').value.trim() && document.getElementById('monAccountNumber').value.trim();
   }else{
     paymentOk = document.getElementById('monPayoneerId').value.trim();
   }
-  document.getElementById('monSubmitBtn').disabled = !(monPhoneVerified && address && cnic && monCnicFile && paymentOk);
+  document.getElementById('monSubmitBtn').disabled = !paymentOk;
 }
 
 document.getElementById('monSubmitBtn').addEventListener('click', async ()=>{
   const btn = document.getElementById('monSubmitBtn'); btn.disabled = true;
   const label = document.getElementById('monProgressLabel'); label.classList.remove('hidden');
   const isLocal = document.querySelector('#monPaymentType input:checked').value === 'local';
-  let cnicPhotoURL = '';
-  try{
-    if(monCnicFile){ cnicPhotoURL = await uploadToCloudinary(monCnicFile, 'image', null, `cnic_${currentUser.uid}_${Date.now()}.jpg`); }
-  }catch(err){ toast('CNIC photo upload failed: ' + err.message); btn.disabled = false; label.classList.add('hidden'); return; }
   const data = {
     uid: currentUser.uid,
     channelId: currentChannel.channelId,
     channelName: currentChannel.name,
-    phone: document.getElementById('monPhone').value.trim(),
     gender: currentChannel.gender || null,
     country: currentChannel.country || null,
-    address: document.getElementById('monAddress').value.trim(),
-    cnic: document.getElementById('monCnic').value.trim(),
-    cnicPhotoURL,
     paymentType: isLocal ? 'local' : 'international',
     bankName: isLocal ? document.getElementById('monBankName').value.trim() : null,
     accountTitle: isLocal ? document.getElementById('monAccountTitle').value.trim() : null,
