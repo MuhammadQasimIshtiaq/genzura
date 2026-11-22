@@ -81,6 +81,7 @@ label{display:block;margin:10px 0}input[type=range]{width:100%;accent-color:var(
 .fab{position:absolute;right:18px;bottom:76px;z-index:2}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2a2a2e;color:#fff;padding:9px 16px;border-radius:20px;z-index:99;font-size:13px;display:none}
 @media(min-width:900px){.hm-main{max-width:640px;margin:0 auto;width:100%}}
+.tbb.bk{min-width:48px;background:var(--p2);border-radius:10px;margin-right:8px}.tbb.bk i{font-size:26px}.sheet{height:280px}
 </style></head><body>
 <div id="home"><div class="hm-main">
 <div class="pg on" id="p-edit">
@@ -327,7 +328,7 @@ async function vo(b){if(window.VR){window.VR.stop();return}try{const st=await na
 function pk(t,x){const c=clips[sel];if(!c)return;if(x=='Random'){const p=[].concat(...Object.values(GR[t]));x=p[Math.random()*p.length|0]}const k=kk(t);
  if(k=='fx'){if(!x)c.fx=[];else{const i=c.fx.indexOf(x);i<0?c.fx.push(x):c.fx.splice(i,1)}}else c[k]=x||(k=='filt'?'Original':'None');
  $('#gd').innerHTML=grid(t);strip();draw();if(k=='tr'&&x&&sel>0)play(sel-1)}
-const ok='<button class="ok" onclick="tool=null;lf()">✓</button>';
+const ok='<button class="ok" onclick="okc()">✓</button>';
 function sheet(t){const c=clips[sel],d=DK();
  if(t=='Layer')return`<div class="sh1"><b>Layer</b>${ok}</div><div class="gd">${lprops()}</div>`;
  if(t=='Stickers')return`<div class="sh1"><b>Stickers</b>${d?'':ok}</div><div class="gd"><div class="grid">${Array.from(EM).map(x=>`<div class="tile" onclick="addL({ty:'s',txt:'${x}',sz:20})"><div class="th E" style="font-size:30px">${x}</div></div>`).join('')}</div></div>`;
@@ -335,10 +336,17 @@ function sheet(t){const c=clips[sel],d=DK();
  if(t=='Media')return`<div class="gd"><button class="addb" onclick="$('#f').click()">＋ Import media</button><div class="grid">${clips.map((x,i)=>`<div class="tile ${i==sel?'sel':''}" onclick="pick(${i})"><div class="th">${x.ths&&x.ths[0]?`<img src="${x.ths[0]}">`:''}</div><span>${i+1} · ${len(x).toFixed(1)}s</span></div>`).join('')}</div></div>`;
  if(GR[t]){const ks=Object.keys(GR[t]);return`<div class="sh1"><input class="srch" placeholder="Search ${t.toLowerCase()}" value="${esc(q)}" oninput="q=this.value;$('#gd').innerHTML=grid('${t}')">${d?'':ok}</div><div class="gt">${ks.map(k=>`<button class="${(tabi[t]||ks[0])==k?'on':''}" onclick="tabi['${t}']='${k}';q='';lf()">${k}</button>`).join('')}</div><div class="gd" id="gd">${grid(t)}</div>`}
  return`<div class="sh1"><b>${t}</b>${ok}</div><div class="gd">${t=='Ratio'?ratio():c?props(t):'<span class="mu">Add a clip first</span>'}</div>`}
-function ot(x){if(!DK()&&x=='Edit'){if(!clips.length){alert('Pehle clip import karo');return}sub=1;tool=null;lf();return}if(DK()){if(!DT.includes(x))return;dt=x}else tool=x;q='';lf()}
-function lf(){const d=DK(),t=d?dt:tool;$('#lf').className='left'+(t?' open':'');
- $('#tb').innerHTML=(!d&&sub&&!t)?`<button class="tbb" onclick="sub=0;lf()"><i>‹</i>Back</button>`+EDT.map(([i,n,f])=>`<button class="tbb" onclick="${f}"><i>${i}</i>${n}</button>`).join(''):(d?DT:MT).map(x=>`<button class="tbb${d&&x==dt?' on':''}" onclick="ot('${x}')"><i>${TIC[x]}</i>${x}</button>`).join('');
- $('#sh').innerHTML=t?sheet(t):''}
+function ot(x){if(!DK()&&x=='Edit'){if(!clips.length){alert('Pehle clip import karo');return}sub=1;tool=null;lf();return}if(DK()){if(!DT.includes(x))return;dt=x}else{tool=x;pnl=SUBS(x)?0:1}q='';lf()}
+let pnl=0;
+function okc(){if(SUBS(tool))pnl=0;else tool=null;lf()}
+function SUBS(t){const g=k=>`tabi['${t}']='${k}';pnl=1;lf()`;
+ if(GR[t])return Object.keys(GR[t]).map(k=>['✦',k,g(k)]);
+ if(t=='Text')return[['A+','Add text',"if(!clips.length){alert('Pehle clip import karo');return}addL({ty:'t',txt:'Your text',sz:10});pnl=1;lf()"],['CC','Auto captions',"acap(this)"],['⌁','Import .srt',"$('#fs').click()"],['Aa','Style',"pnl=1;lf()"]];
+ if(t=='Audio')return[['♪','Sounds',"$('#fa').click()"],['🎚','Volume',"pnl=1;lf()"],['♫','Beat sync',"bsync(this)"]];
+ return null}
+function lf(){const d=DK(),t=d?dt:tool,sm=!d&&t&&!pnl&&SUBS(t),op=t&&!sm;$('#lf').className='left'+(op?' open':'');
+ $('#tb').innerHTML=sm?`<button class="tbb bk" onclick="tool=null;lf()"><i>‹</i></button>`+SUBS(t).map(([i,n,f])=>`<button class="tbb" onclick="${f.replace(/"/g,'&quot;')}"><i>${i}</i>${n}</button>`).join(''):(!d&&sub&&!t)?`<button class="tbb" onclick="sub=0;lf()"><i>‹</i>Back</button>`+EDT.map(([i,n,f])=>`<button class="tbb" onclick="${f}"><i>${i}</i>${n}</button>`).join(''):(d?DT:MT).map(x=>`<button class="tbb${d&&x==dt?' on':''}" onclick="ot('${x}')"><i>${TIC[x]}</i>${x}</button>`).join('');
+ $('#sh').innerHTML=op?sheet(t):''}
 function rp(){const e=$('#rp');if(!DK()){e.innerHTML='';return}const c=clips[sel];e.innerHTML='<h3>Details</h3><h4>Canvas</h4>'+ratio()+(sl>=0?'<h4>Layer</h4>'+lprops():'')+(c?['Edit','Transform','Adjust','Text','Audio'].map(t=>`<h4>${t}</h4>`+props(t)).join(''):'<p class="mu">Import a clip to edit it.</p>')}
 function ui(){strip();lf();rp()}
 let sq=0;$('#tls').onscroll=()=>{if(sq)return;sq=requestAnimationFrame(()=>{sq=0;scr()})};function scr(){if(playing||pgm||!clips.length)return;const t=$('#tls').scrollLeft/PX;let a=0,i=0;for(;i<clips.length-1&&t>=a+len(clips[i]);i++)a+=len(clips[i]);const lt=Math.min(Math.max(t-a,0),len(clips[i]));
