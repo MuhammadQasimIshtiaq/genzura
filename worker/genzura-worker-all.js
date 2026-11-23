@@ -1264,6 +1264,138 @@ async function fzIsAdmin(request, env) {
   } catch (e) { return false; }
 }
 
+/* ================= Backblaze B2 (long videos) =================
+   Browser uploads big files straight to B2 in parts (links made here, keys never leave the worker).
+   Videos play through GET /v/<key> (this worker reads the private bucket, supports seeking). */
+const B2_DEFAULT_ENDPOINT = "s3.eu-central-003.backblazeb2.com";
+const B2_DEFAULT_BUCKET = "gupzyvideos";
+const B2_MAX_BYTES = 60 * 1024 * 1024 * 1024; /* 60 GB per video */
+const B2_H = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, Range",
+  "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
+  "Access-Control-Max-Age": "86400",
+  "Cross-Origin-Resource-Policy": "cross-origin",
+};
+const b2J = (code, o) => new Response(JSON.stringify(o), { status: code, headers: { ...B2_H, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+const b2enc = new TextEncoder();
+const b2hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
+async function b2sha(s) { return b2hex(await crypto.subtle.digest("SHA-256", typeof s === "string" ? b2enc.encode(s) : s)); }
+async function b2hmac(key, s) {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, b2enc.encode(s)));
+}
+const b2uri = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+const b2path = (bucket, key) => "/" + bucket + "/" + key.split("/").map(b2uri).join("/");
+const b2query = (q) => Object.keys(q).sort().map((k) => b2uri(k) + "=" + b2uri(q[k])).join("&");
+async function b2signKey(secret, date, region) {
+  let k = await b2hmac(b2enc.encode("AWS4" + secret), date);
+  k = await b2hmac(k, region); k = await b2hmac(k, "s3"); return b2hmac(k, "aws4_request");
+}
+function b2cfg(env) {
+  const endpoint = (env.B2_ENDPOINT || B2_DEFAULT_ENDPOINT).replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const m = endpoint.match(/^s3\.([^.]+)\./);
+  return { endpoint, bucket: env.B2_BUCKET || B2_DEFAULT_BUCKET, region: m ? m[1] : "us-west-004", id: (env.B2_KEY_ID || "").trim(), secret: (env.B2_APP_KEY || "").trim() };
+}
+/* presigned URL (query-string SigV4) */
+async function b2presign(c, method, key, query, expires, now) {
+  const d = (now || new Date()).toISOString().replace(/[:-]|\.\d{3}/g, ""); /* 20130524T000000Z */
+  const day = d.slice(0, 8), scope = day + "/" + c.region + "/s3/aws4_request";
+  const q = { ...query, "X-Amz-Algorithm": "AWS4-HMAC-SHA256", "X-Amz-Credential": c.id + "/" + scope, "X-Amz-Date": d, "X-Amz-Expires": String(expires), "X-Amz-SignedHeaders": "host" };
+  const canon = [method, b2path(c.bucket, key), b2query(q), "host:" + c.endpoint + "\n", "host", "UNSIGNED-PAYLOAD"].join("\n");
+  const sts = ["AWS4-HMAC-SHA256", d, scope, await b2sha(canon)].join("\n");
+  const sig = b2hex(await b2hmac(await b2signKey(c.secret, day, c.region), sts));
+  return "https://" + c.endpoint + b2path(c.bucket, key) + "?" + b2query(q) + "&X-Amz-Signature=" + sig;
+}
+/* header-signed request made by the worker itself */
+async function b2call(c, method, key, query, body, extra) {
+  const d = new Date().toISOString().replace(/[:-]|\.\d{3}/g, ""), day = d.slice(0, 8), scope = day + "/" + c.region + "/s3/aws4_request";
+  const payload = await b2sha(body || "");
+  const hdr = { host: c.endpoint, "x-amz-content-sha256": payload, "x-amz-date": d };
+  for (const k in extra || {}) hdr[k.toLowerCase()] = extra[k];
+  const names = Object.keys(hdr).sort();
+  const canon = [method, b2path(c.bucket, key), b2query(query || {}), names.map((n) => n + ":" + String(hdr[n]).trim() + "\n").join(""), names.join(";"), payload].join("\n");
+  const sts = ["AWS4-HMAC-SHA256", d, scope, await b2sha(canon)].join("\n");
+  const sig = b2hex(await b2hmac(await b2signKey(c.secret, day, c.region), sts));
+  const headers = { ...hdr, Authorization: "AWS4-HMAC-SHA256 Credential=" + c.id + "/" + scope + ", SignedHeaders=" + names.join(";") + ", Signature=" + sig };
+  delete headers.host;
+  const qs = b2query(query || {});
+  return fetch("https://" + c.endpoint + b2path(c.bucket, key) + (qs ? "?" + qs : ""), { method, headers, body: body || undefined });
+}
+const b2xml = (s, tag) => { const m = s.match(new RegExp("<" + tag + ">([^<]*)</" + tag + ">")); return m ? m[1] : ""; };
+const B2_EXT = /^(mp4|m4v|mov|webm|mkv|avi|3gp|mpg|mpeg|ts|ogv)$/;
+
+async function b2Handle(request, env, path) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: B2_H });
+  const c = b2cfg(env);
+  if (!c.id || !c.secret) return b2J(500, { error: "Video storage is not set up yet" });
+
+  /* ---- playback: GET /v/<key> ---- */
+  if (path.startsWith("/v/")) {
+    if (request.method !== "GET" && request.method !== "HEAD") return b2J(405, { error: "GET only" });
+    let key; try { key = "v/" + decodeURIComponent(path.slice(3)); } catch (e) { return b2J(400, { error: "bad path" }); }
+    if (!/^v\/[A-Za-z0-9_-]{6,64}\/[A-Za-z0-9._-]{6,80}$/.test(key)) return b2J(404, { error: "not found" });
+    const extra = {}; const rg = request.headers.get("Range"); if (rg) extra.range = rg;
+    const r = await b2call(c, request.method, key, {}, null, extra);
+    const h = new Headers(B2_H);
+    for (const k of ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified"]) { const v = r.headers.get(k); if (v) h.set(k, v); }
+    if (!h.get("accept-ranges")) h.set("accept-ranges", "bytes");
+    h.set("Cache-Control", r.ok ? "public, max-age=31536000, immutable" : "no-store");
+    return new Response(request.method === "HEAD" ? null : r.body, { status: r.status === 403 ? 404 : r.status, headers: h });
+  }
+
+  /* ---- upload: POST /b2/init | /b2/sign | /b2/done (signed-in users only) ---- */
+  if (request.method !== "POST") return b2J(405, { error: "POST only" });
+  const u = await verifyUser(request, env);
+  if (!u.uid) return b2J(401, { error: "Please sign in again" });
+  const body = await request.json().catch(() => ({}));
+  const own = (key) => typeof key === "string" && key.startsWith("v/" + u.uid + "/") && /^v\/[A-Za-z0-9_-]{6,64}\/[A-Za-z0-9._-]{6,80}$/.test(key);
+
+  if (path === "/b2/init") {
+    const size = +body.size || 0;
+    if (size < 1) return b2J(400, { error: "Empty file" });
+    if (size > B2_MAX_BYTES) return b2J(413, { error: "File is too large" });
+    let ext = String(body.ext || "mp4").toLowerCase().replace(/[^a-z0-9]/g, ""); if (!B2_EXT.test(ext)) ext = "mp4";
+    const type = ext === "webm" ? "video/webm" : ext === "mov" ? "video/quicktime" : "video/mp4";
+    const key = "v/" + u.uid + "/" + Date.now().toString(36) + "-" + crypto.randomUUID().replace(/-/g, "").slice(0, 12) + "." + ext;
+    const r = await b2call(c, "POST", key, { uploads: "" }, null, { "content-type": type });
+    const t = await r.text();
+    const uploadId = b2xml(t, "UploadId");
+    if (!r.ok || !uploadId) { console.log("b2 init failed " + r.status + " " + t.slice(0, 200)); return b2J(502, { error: "Video storage refused the upload (" + r.status + ")" }); }
+    const partSize = Math.max(16 * 1024 * 1024, Math.ceil(size / 9000));
+    return b2J(200, { key, uploadId, partSize });
+  }
+  if (path === "/b2/sign") {
+    const n = +body.partNumber | 0;
+    if (!own(body.key) || !body.uploadId || n < 1 || n > 10000) return b2J(400, { error: "bad request" });
+    const url = await b2presign(c, "PUT", body.key, { partNumber: String(n), uploadId: String(body.uploadId) }, 6 * 3600);
+    return b2J(200, { url });
+  }
+  if (path === "/b2/done") {
+    if (!own(body.key) || !body.uploadId) return b2J(400, { error: "bad request" });
+    /* the parts are read back from B2, so the phone does not need to send (or even see) the ETags */
+    const parts = []; let marker = "";
+    for (let i = 0; i < 12; i++) {
+      const q = { uploadId: String(body.uploadId), "max-parts": "1000" }; if (marker) q["part-number-marker"] = marker;
+      const r = await b2call(c, "GET", body.key, q);
+      const t = await r.text();
+      if (!r.ok) return b2J(502, { error: "Could not read the uploaded parts (" + r.status + ")" });
+      for (const m of t.matchAll(/<Part>([\s\S]*?)<\/Part>/g)) parts.push({ n: +b2xml(m[1], "PartNumber"), etag: b2xml(m[1], "ETag") });
+      if (b2xml(t, "IsTruncated") !== "true") break;
+      marker = b2xml(t, "NextPartNumberMarker");
+    }
+    if (!parts.length) return b2J(400, { error: "No parts uploaded" });
+    parts.sort((a, b) => a.n - b.n);
+    const xml = "<CompleteMultipartUpload>" + parts.map((p) => "<Part><PartNumber>" + p.n + "</PartNumber><ETag>" + p.etag + "</ETag></Part>").join("") + "</CompleteMultipartUpload>";
+    const r = await b2call(c, "POST", body.key, { uploadId: String(body.uploadId) }, xml, { "content-type": "application/xml" });
+    const t = await r.text();
+    if (!r.ok || /<Error>/.test(t)) { console.log("b2 complete failed " + r.status + " " + t.slice(0, 200)); return b2J(502, { error: "Could not finish the upload (" + r.status + ")" }); }
+    return b2J(200, { ok: true, url: new URL(request.url).origin + "/" + "v/" + body.key.slice(2) });
+  }
+  return b2J(404, { error: "unknown route" });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const p = new URL(request.url).pathname.replace(/\/+$/, "");
@@ -1276,10 +1408,11 @@ export default {
         });
       }
     }
+    if (p.startsWith("/b2/") || p.startsWith("/v/")) return b2Handle(request, env, p);
     return BASE_HANDLER.fetch(request, env, ctx);
   },
   async scheduled(event, env, ctx) {
     if (await fzFrozen(env)) return;   /* frozen: no daily push */
     return BASE_HANDLER.scheduled(event, env, ctx);
   },
-};
+};

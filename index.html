@@ -5132,6 +5132,67 @@ function vcProbe(file){
   });
 }
 
+/* ---------- long videos: Backblaze B2 (through the Gupzy worker) ---------- */
+async function uploadToB2(file, onPct){
+  const call = async (path, body)=>{
+    const tok = await currentUser.getIdToken();
+    const r = await fetch(AT_API_BASE.replace(/\/+$/,'') + path, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify(body) });
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error || ('Upload error ' + r.status));
+    return d;
+  };
+  let ext = ((file.name||'').split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const init = await call('/b2/init', { size:file.size, ext });
+  const total = Math.ceil(file.size / init.partSize);
+  let doneBytes = 0;
+  for(let n=1; n<=total; n++){
+    const start = (n-1)*init.partSize, blob = file.slice(start, Math.min(file.size, start + init.partSize));
+    let ok = false, lastErr = null;
+    for(let attempt=1; attempt<=5 && !ok; attempt++){
+      try{
+        const { url } = await call('/b2/sign', { key:init.key, uploadId:init.uploadId, partNumber:n });
+        await new Promise((res, rej)=>{
+          const x = new XMLHttpRequest();
+          x.open('PUT', url);
+          x.timeout = 20*60*1000;
+          x.upload.onprogress = e=>{ if(onPct) onPct(Math.min(99, Math.floor((doneBytes + e.loaded) / file.size * 100))); };
+          x.onload = ()=> (x.status>=200 && x.status<300) ? res() : rej(new Error('Storage error ' + x.status));
+          x.onerror = ()=> rej(new Error('Network error during upload'));
+          x.ontimeout = ()=> rej(new Error('Upload timed out'));
+          x.send(blob);
+        });
+        ok = true;
+      }catch(e){ lastErr = e; await new Promise(r=>setTimeout(r, 1500*attempt)); }
+    }
+    if(!ok) throw lastErr || new Error('Upload failed');
+    doneBytes += blob.size;
+    if(onPct) onPct(Math.min(99, Math.floor(doneBytes / file.size * 100)));
+  }
+  const fin = await call('/b2/done', { key:init.key, uploadId:init.uploadId });
+  if(!fin.url) throw new Error('Upload could not be finished');
+  return fin.url;
+}
+function makeVideoThumb(file){
+  return new Promise(res=>{
+    const v = document.createElement('video'), u = URL.createObjectURL(file);
+    let fin = false;
+    const done = r=>{ if(fin) return; fin = true; clearTimeout(tm); try{ URL.revokeObjectURL(u); }catch(e){} res(r); };
+    const tm = setTimeout(()=>done(null), 15000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.onloadedmetadata = ()=>{ try{ v.currentTime = Math.min(2, (v.duration||2) * 0.1); }catch(e){ done(null); } };
+    v.onseeked = ()=>{
+      try{
+        const w = Math.min(540, v.videoWidth||540), h = Math.round(w * (v.videoHeight||304) / (v.videoWidth||540));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(v, 0, 0, w, h);
+        c.toBlob(b=>done(b), 'image/jpeg', .8);
+      }catch(e){ done(null); }
+    };
+    v.onerror = ()=> done(null);
+    v.src = u;
+  });
+}
+
 function startEarlyUpload(file, kind){
   const job = { file, kind, published:false, failed:false, detailsResolve:null };
   job.detailsP = new Promise(res=>{ job.detailsResolve = res; });   /* resolves with the details, or null if the user backs out */
@@ -5149,24 +5210,36 @@ async function runBackgroundUpload(job){
     let fileToUpload = job.file;
     let ext = 'mp4';
 
+    let videoURL = '', thumbURL = null, provider = 'cloudinary';
+    if(job.kind === 'long'){
+      /* long videos go to Backblaze B2 (in parts, no re-encoding); the thumbnail is a frame cut here and kept on Cloudinary */
+      item.status = 'Uploading 0%'; renderPendingUploads();
+      videoURL = await uploadToB2(job.file, pct=>{ item.status = `Uploading ${pct}%`; renderPendingUploads(); });
+      provider = 'b2';
+      try{
+        const tb = await makeVideoThumb(job.file);
+        if(tb) thumbURL = await uploadToCloudinary(tb, 'image', null, `thumb_${currentUser.uid}_${ts}.jpg`);
+      }catch(e){ console.warn('thumb', e); }
+    }else{
     item.status = 'Compressing 0%'; renderPendingUploads();
     const pr = await smartCompressVideo(job.file, 'upload', pct=>{ item.status = `Compressing ${pct}%`; renderPendingUploads(); });
     fileToUpload = pr.file; ext = pr.ext;
     if(!pr.compressed){ const oe = ((job.file.name||'').split('.').pop()||'').toLowerCase(); if(/^(mp4|m4v|mov|mkv|avi|wmv|flv|webm|3gp|3g2|mpg|mpeg|mts|m2ts|ts|ogv|ogg|vob|mxf|asf|f4v)$/.test(oe)) ext = oe; }
     item.status = 'Uploading…'; renderPendingUploads();
 
-    let videoURL = await uploadToCloudinary(fileToUpload, 'video', null, `video_${currentUser.uid}_${ts}.${ext}`);
+    videoURL = await uploadToCloudinary(fileToUpload, 'video', null, `video_${currentUser.uid}_${ts}.${ext}`);
     /* other formats (mov, mkv, avi …) are stored as uploaded; ask Cloudinary for the web-playable MP4 version of it */
     if(videoURL && videoURL.includes('/video/upload/') && !/\.(mp4|webm)(\?.*)?$/i.test(videoURL)) videoURL = videoURL.replace(/\.[a-z0-9]+(\?.*)?$/i, '.mp4');
-    let thumbURL = null;
+    thumbURL = null;
     if(videoURL && videoURL.includes('/video/upload/')){
       /* no thumbnail can be set at upload: let Cloudinary cut one frame (second 1) out of the uploaded video */
       thumbURL = videoURL.replace('/video/upload/', '/video/upload/so_1,f_jpg,q_auto,w_540/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
     }
+    }
     /* goes to the admin's Review list right away (status pending); details:false = the user is still filling them in */
     docRef = await db.collection('videos').add({
       title: 'New ' + (job.kind==='short' ? 'short' : 'video'), desc: '', category: (currentChannel && currentChannel.category) || '', visibility: 'Public', kind: job.kind,
-      thumbURL, videoURL,
+      thumbURL, videoURL, provider,
       channelId: currentUser.uid,
       channelName: currentChannel.name,
       channelLogo: currentChannel.logoURL || null,
