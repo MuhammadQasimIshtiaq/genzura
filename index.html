@@ -757,7 +757,7 @@ body.call-lockmode #clMin{display:none !important;}
 .nav-btn{position:relative;}
 .nav-badge{position:absolute;top:-3px;left:50%;margin-left:6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;display:none;align-items:center;justify-content:center;}
 .nav-badge.show{display:flex;}
-#homeView,#notifView{overflow-y:auto;overscroll-behavior:contain;}
+#homeView,#notifView,#longView{overflow-y:auto;overscroll-behavior:contain;}
 .ig-post{border-bottom:1px solid var(--border);padding-bottom:8px;}
 .ig-ph{display:flex;align-items:center;gap:10px;padding:10px 12px;}
 .ig-av{width:34px;height:34px;border-radius:50%;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;cursor:pointer;}
@@ -1289,7 +1289,8 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
       </div>
     </header>
     <main>
-      <div class="view active" id="shortsView"><div class="live-now-row hidden" id="liveNowRow"></div><div class="shorts-scroll" id="shortsScroll"></div></div>
+      <div class="view active" id="longView"><div class="lg-top"><b>Videos</b></div><div id="longFeed"></div></div>
+      <div class="view" id="shortsView"><div class="live-now-row hidden" id="liveNowRow"></div><div class="shorts-scroll" id="shortsScroll"></div></div>
       <div class="view" id="joinView">
         <div class="join-header"><h2>Following</h2><p>Channels you follow</p></div>
         <div class="story-tray st-empty" id="storyTray"></div>
@@ -1352,8 +1353,10 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
       </div>
     </main>
     <nav>
-      <button class="nav-btn active" data-view="homeView" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-            <button class="nav-btn" data-view="shortsView"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M10 9.5v5l4-2.5-4-2.5z" fill="var(--text-faint)" stroke="none"/></svg>Reels</button>
+      <button class="nav-btn active" data-view="longView" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+      <button class="nav-btn" data-view="shortsView"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M10 9.5v5l4-2.5-4-2.5z" fill="var(--text-faint)" stroke="none"/></svg>Shorts</button>
+      <button class="nav-btn" data-view="homeView" aria-label="Posts"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.5"/><path d="M20 15l-4.5-4.5L8 18"/></svg>Posts</button>
+
             <button class="nav-btn plus" id="plusBtn"><div class="plus-circle"><svg viewBox="0 0 24 24" fill="none" stroke="var(--text-faint)" stroke-width="2" stroke-linecap="round" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div></button>
       <button class="nav-btn" data-view="notifView" aria-label="Activity"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.5 6.4 4.5c2 0 3.6 1.1 4.6 2.7h2c1-1.6 2.6-2.7 4.6-2.7 3.7 0 5.5 3.9 4 7.3C19.5 16.4 12 21 12 21z"/></svg>Activity<span class="nav-badge" id="notifBadge"></span></button>
             <button class="nav-btn" data-view="profileView"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</button>
@@ -1363,7 +1366,7 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
     <div class="sheet-backdrop" id="sheetBackdrop">
       <div class="sheet">
         <div class="sheet-handle"></div>
-        <div class="sheet-item" id="sheetShort"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 9v4l3-2-3-2z" fill="var(--text)" stroke="none"/></svg></div><div class="label">Create Reel</div></div>
+        <div class="sheet-item" id="sheetShort"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 9v4l3-2-3-2z" fill="var(--text)" stroke="none"/></svg></div><div class="label">Create Short</div></div>
         <div class="sheet-item" id="sheetStory"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 8v8M8 12h8"/></svg></div><div class="label">Create Story</div></div>
         <div class="sheet-item sheet-disabled" id="sheetLive" aria-disabled="true"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="var(--accent)" stroke="none"/></svg></div><div class="label">Go live <span class="soon-tag">Coming soon</span></div></div>
       </div>
@@ -4389,6 +4392,7 @@ function resumeVisibleShortIfOnReelsTab(){
 }
 sheetBackdrop.addEventListener('click', e=>{ if(e.target===sheetBackdrop){ sheetBackdrop.classList.remove('show'); resumeVisibleShortIfOnReelsTab(); } });
 document.getElementById('sheetShort').addEventListener('click', ()=>{ sheetBackdrop.classList.remove('show'); startUpload('short'); });
+window.gzStartLong = ()=>{ sheetBackdrop.classList.remove('show'); startUpload('long'); };
 document.getElementById('sheetLive').addEventListener('click', ()=>{ toast('Live is coming soon'); });
 
 /* ================================================================
@@ -4768,8 +4772,8 @@ const uploadPreviewVideo = document.getElementById('uploadPreviewVideo');
 function startUpload(kind){
   const oneDayAgo = Date.now() - 24*60*60*1000;
   const uploadsToday = yourVideosList.filter(v => v.createdAt && v.createdAt.toMillis() >= oneDayAgo).length;
-  if(uploadsToday >= 3){
-    toast('You can only upload 3 reels per day. Please try again after 24 hours.');
+  if(uploadsToday >= 7){
+    toast('You can upload up to 7 videos per day (shorts and long videos together). Please try again after 24 hours.');
     return;
   }
   pending = { kind, file:null, url:null, chosenThumbBlob:null, chosenThumbUrl:null, noPreview:false };
@@ -4788,13 +4792,26 @@ videoFileInput.addEventListener('change', async e=>{
   const proceedWithDuration = (duration)=>{
     if(settled) return;
     settled = true;
-    if(isFinite(duration) && duration > 300){
-      toast(`Videos can be up to 5 minutes (300s). This video is ${duration.toFixed(2)} seconds. Please select a different video.`);
+    const isShortK = pending.kind === 'short';
+    if(isShortK && isFinite(duration) && duration > 300){
+      toast(`Shorts can be up to 5 minutes. This video is ${Math.round(duration)} seconds. Pick a shorter video, or upload it as a Long video.`);
       URL.revokeObjectURL(url);
       videoFileInput.value = '';
       return;
     }
-    pending.file = file; pending.url = url;
+    if(!isShortK && isFinite(duration) && duration > 48*3600){
+      toast('Long videos can be up to 48 hours.');
+      URL.revokeObjectURL(url);
+      videoFileInput.value = '';
+      return;
+    }
+    if(isShortK && probe.videoWidth && probe.videoHeight && probe.videoHeight <= probe.videoWidth){
+      toast('Shorts must be vertical (9:16). For a horizontal video use Long video.');
+      URL.revokeObjectURL(url);
+      videoFileInput.value = '';
+      return;
+    }
+    pending.file = file; pending.url = url; pending.dur = isFinite(duration) ? Math.round(duration) : 0;
     if(!isFinite(duration) || !probe.videoWidth) pending.noPreview = true;
     openUploadScreen();
   };
@@ -4827,7 +4844,7 @@ videoFileInput.addEventListener('change', async e=>{
 });
 
 function openUploadScreen(){
-  document.getElementById('uploadHeaderTitle').textContent = 'Reel details';
+  document.getElementById('uploadHeaderTitle').textContent = pending.kind==='short' ? 'Short details' : 'Video details';
   document.getElementById('upTitle').value = '';
   document.getElementById('upDesc').value = '';
   document.getElementById('upOwn').checked = false;
@@ -4853,7 +4870,7 @@ function openUploadScreen(){
   uploadScreen.classList.add('show');
 
   /* early review: the video starts uploading and goes to the admin right now, while the user fills in the details */
-  if(!pending.job) pending.job = startEarlyUpload(pending.file, pending.kind);
+  if(!pending.job){ pending.job = startEarlyUpload(pending.file, pending.kind); pending.job.dur = pending.dur||0; }
 }
 
 function captureThumbFromScrub(setAsChosen){
@@ -4929,7 +4946,7 @@ document.getElementById('upPublishBtn').addEventListener('click', ()=>{
   const title = document.getElementById('upTitle').value.trim(); if(!title) return;
   if(!document.getElementById('upOwn').checked){ toast('Please confirm you own this content'); return; }
   let job = pending.job;
-  if(!job || job.failed) job = startEarlyUpload(pending.file, pending.kind);   /* the early upload failed: start again now */
+  if(!job || job.failed){ job = startEarlyUpload(pending.file, pending.kind); job.dur = pending.dur||0; }   /* the early upload failed: start again now */
   const uploadData = {
     thumbBlob: null,   /* thumbnail can only be set after approval */
     kind: pending.kind,
@@ -5148,12 +5165,13 @@ async function runBackgroundUpload(job){
     }
     /* goes to the admin's Review list right away (status pending); details:false = the user is still filling them in */
     docRef = await db.collection('videos').add({
-      title: 'New ' + (job.kind==='short' ? 'reel' : 'video'), desc: '', category: (currentChannel && currentChannel.category) || '', visibility: 'Public', kind: job.kind,
+      title: 'New ' + (job.kind==='short' ? 'short' : 'video'), desc: '', category: (currentChannel && currentChannel.category) || '', visibility: 'Public', kind: job.kind,
       thumbURL, videoURL,
       channelId: currentUser.uid,
       channelName: currentChannel.name,
       channelLogo: currentChannel.logoURL || null,
       views: 0,
+      dur: job.dur || 0,
       status: 'pending',
       detailsDone: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -5170,7 +5188,7 @@ async function runBackgroundUpload(job){
       title: d.title, desc: d.desc, category: d.category, visibility: d.visibility, detailsDone: true,
       ...((d.kind==='short' && d.boost) ? { reelBoostUntil: Date.now() + 5*60*1000 } : {})
     });
-    toast((d.kind==='short' ? 'Reel' : 'Video') + ' sent for review ⏳ — it goes public once approved');
+    toast((d.kind==='short' ? 'Short' : 'Video') + ' sent for review ⏳ — it goes public once approved');
   }catch(err){
     job.failed = true;
     if(docRef){ try{ await docRef.delete(); }catch(e){} }
@@ -7257,7 +7275,7 @@ window.atNotify=notify;
 /* ---------- views injected ---------- */
 const main=document.querySelector('#app > main');
 main.insertAdjacentHTML('afterbegin',
- '<div class="view active" id="homeView"><div id="homeStories"></div><div id="homeFeed"></div></div>'+
+ '<div class="view" id="homeView"><div id="homeStories"></div><div id="homeFeed"></div></div>'+
  '<div class="view" id="notifView"><div class="ig-nh">Activity</div><div id="notifList"></div></div>');
 $('shortsView').classList.remove('active');
 $('homeStories').appendChild($('storyTray'));
@@ -7734,7 +7752,7 @@ sheetBox.querySelector('.sheet-handle').insertAdjacentHTML('afterend','<div clas
 $('sheetPost').addEventListener('click',()=>{$('sheetBackdrop').classList.remove('show');openNew();});
 
 /* ---------- tab helper + home/notif tab behaviour ---------- */
-window.__igCurTab='homeView';
+window.__igCurTab='longView';
 function goTab(id){const b=document.querySelector('.nav-btn[data-view="'+id+'"]');if(b)b.click();}
 document.addEventListener('click',e=>{
   const b=e.target.closest('.nav-btn[data-view]');if(!b)return;
@@ -14304,7 +14322,7 @@ body.gz-on-reels, html.gz-on-reels{background:#000 !important;}
         return true;
       }
       var act=document.querySelector('.view.active');
-      if(act && act.id!=='homeView'){ var hb=document.querySelector('.nav-btn[data-view="homeView"]'); if(hb){ hb.click(); return true; } }
+      if(act && act.id!=='longView'){ var hb=document.querySelector('.nav-btn[data-view="longView"]'); if(hb){ hb.click(); return true; } }
     }catch(e){}
     return false;
   };
@@ -14370,7 +14388,8 @@ document.addEventListener('pointerdown',function(e){
    +'<div class="cp-grid">'
    +'<button class="cp-tile" id="gzCpPhoto"><span class="cp-ic">'+ic.photo+'</span>Photo</button>'
    +'<button class="cp-tile" id="gzCpCam"><span class="cp-ic">'+ic.cam+'</span>Camera</button>'
-   +'<button class="cp-tile" id="gzCpVid"><span class="cp-ic v">'+ic.vid+'</span>Video</button>'
+   +'<button class="cp-tile" id="gzCpVid"><span class="cp-ic v">'+ic.vid+'</span>Short</button>'
+   +'<button class="cp-tile" id="gzCpLong"><span class="cp-ic v">'+ic.vid+'</span>Long video</button>'
    +'<button class="cp-tile" id="gzCpTxt"><span class="cp-ic">'+ic.txt+'</span>Text</button>'
    +'</div>'
    +'<button class="cp-story" id="gzCpStory"><span class="cp-ic" style="width:28px;height:28px;border-radius:9px;background:none">'+ic.st.replace('<svg','<svg style="width:22px;height:22px;stroke:var(--accent2);fill:none;stroke-width:2;stroke-linecap:round"')+'</span>Create Story</button>'
@@ -14392,6 +14411,7 @@ document.addEventListener('pointerdown',function(e){
   $('gzCpPhoto').onclick=function(){ viaNew('photo'); };
   $('gzCpCam').onclick=function(){ viaNew('cam'); };
   $('gzCpVid').onclick=function(){ close(); var b=$('sheetShort'); if(b) b.click(); };
+  $('gzCpLong').onclick=function(){ close(); if(window.gzStartLong) window.gzStartLong(); };
   $('gzCpStory').onclick=function(){ close(); var b=$('sheetStory'); if(b) b.click(); };
   $('gzCpTxt').onclick=function(){ try{ toast('Text posts are coming soon'); }catch(e){} };
   /* the sheet's own handlers only close the old sheet; make sure it never stays open */
@@ -14837,7 +14857,7 @@ function actCompletion(a){
   hideAll();
   if(a==='edit'){ try{openEditChannel()}catch(e){} }
   else if(a==='create'){ var b=$('plusBtn'); if(b) b.click(); }
-  else if(a==='home'){ var h=document.querySelector('nav .nav-btn[data-view="homeView"]'); if(h) h.click(); }
+  else if(a==='home'){ var h=document.querySelector('nav .nav-btn[data-view="longView"]'); if(h) h.click(); }
 }
 
 /* ---------- referrals ---------- */
@@ -15580,6 +15600,53 @@ function boot(){
   }catch(e){ setTimeout(boot,500); }
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<style>
+#longView .lg-top{padding:12px 16px 4px;font-size:18px}
+#longFeed{width:min(680px,100%);margin:0 auto;padding:0 0 80px}
+.lg-card{margin:0 0 18px;cursor:pointer}
+.lg-th{position:relative;aspect-ratio:16/9;background:var(--surface2,#1c1c24);overflow:hidden}
+.lg-th img{width:100%;height:100%;object-fit:cover;display:block}
+.lg-d{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-weight:700;border-radius:5px;padding:2px 6px}
+.lg-in{display:flex;gap:10px;padding:10px 12px 0}
+.lg-av{width:38px;height:38px;border-radius:50%;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;background:#556}
+.lg-av img{width:100%;height:100%;object-fit:cover}
+.lg-t{font-weight:600;font-size:15px;line-height:1.3;margin:0 0 3px}
+.lg-s{font-size:12.5px;color:var(--text-dim,#999)}
+.lg-empty{padding:60px 20px;text-align:center;color:var(--text-dim,#999);line-height:1.6}
+</style>
+<script id="gzLongFeed">
+(function(){
+  var list=[],started=false;
+  function $(i){return document.getElementById(i)}
+  function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function dur(sec){sec=Math.round(sec||0);if(!sec)return '';var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
+  function ms(v){return v&&v.createdAt&&v.createdAt.toMillis?v.createdAt.toMillis():0}
+  function render(){
+    var box=$('longFeed');if(!box)return;
+    var L=list.filter(function(v){return !v.underReview&&v.videoURL&&!(window.isBlockedUid&&isBlockedUid(v.channelId))});
+    if(!L.length){box.innerHTML='<div class="lg-empty">Abhi koi long video nahi.<br>Plus (+) dabao aur <b>Long video</b> upload karo.</div>';return}
+    box.innerHTML=L.map(function(v,i){
+      var d=dur(v.dur);
+      return '<div class="lg-card" data-i="'+i+'"><div class="lg-th">'+(v.thumbURL?'<img loading="lazy" src="'+esc(v.thumbURL)+'" alt="">':'')+(d?'<span class="lg-d">'+d+'</span>':'')+'</div>'
+       +'<div class="lg-in"><div class="lg-av">'+(v.channelLogo?'<img src="'+esc(v.channelLogo)+'" alt="">':esc((v.channelName||'?').slice(0,1).toUpperCase()))+'</div>'
+       +'<div><p class="lg-t">'+esc(v.title)+'</p><div class="lg-s">'+esc(v.channelName)+' · '+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):'')+'</div></div></div></div>';
+    }).join('');
+    box._data=L;
+  }
+  function start(){
+    if(started||!window.firebase||!firebase.apps||!firebase.apps.length)return;started=true;
+    var col=firebase.firestore().collection('videos');
+    var h=function(snap){list=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())});list.sort(function(a,b){return ms(b)-ms(a)});render()};
+    col.where('kind','==','long').orderBy('createdAt','desc').limit(60).onSnapshot(h,function(){
+      col.where('kind','==','long').limit(200).onSnapshot(h,function(e){var b=$('longFeed');if(b)b.innerHTML='<div class="lg-empty">Videos load nahi hue.</div>'})});
+  }
+  document.addEventListener('click',function(e){
+    var c=e.target.closest('#longFeed .lg-card');if(!c)return;
+    var v=$('longFeed')._data[+c.dataset.i];if(v&&window.openPlayer)openPlayer(v);
+  });
+  start();if(!started){var t=setInterval(function(){start();if(started)clearInterval(t)},500)}
 })();
 </script>
 <script src="/gupcut-link.js"></script>
