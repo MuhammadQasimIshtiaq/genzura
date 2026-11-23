@@ -206,7 +206,7 @@ async function save(b,n){try{if(typeof claude!='undefined'){const d=await claude
 function exp(){if(!clips.length||playing)return;initAC();const vs=cv.captureStream(30);dest.stream.getAudioTracks().forEach(t=>vs.addTrack(t));
  const mt=['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));if(!mt){alert('Export needs Chrome or a Chromium browser.');return}
  const rec=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:8e6}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
- rec.onstop=async()=>{mon.gain.value=1;expo=false;$('#ex').textContent='Export';await save(new Blob(ch,{type:mt}),'gupcut.'+(mt.includes('mp4')?'mp4':'webm'))};
+ rec.onstop=async()=>{mon.gain.value=1;expo=false;$('#ex').textContent=gcOpener?'Done':'Export';await save(new Blob(ch,{type:mt}),'gupcut.'+(mt.includes('mp4')?'mp4':'webm'))};
  expo=true;mon.gain.value=0;rec.start();play(0,()=>setTimeout(()=>rec.stop(),300))}
 const PX=64,DK=()=>innerWidth>=900,esc=s=>s.replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),KEY={Filters:'filt',Effects:'fx',Transitions:'tr'},
 TIC={Media:'▣',Edit:'✂',Text:'T',Effects:'✦',Filters:'❂',Adjust:'☰',Transitions:'⇄',Audio:'♪',Ratio:'▭',Transform:'⤢',Animation:'◐',Stickers:'☺',Overlay:'▣',Layer:'▤'},
@@ -460,4 +460,14 @@ async function delProj(id){if(confirm('Ye project delete karen?')){await dbDel(i
 async function clrAll(){if(confirm('Saare saved projects delete honge. Pakka?')){for(const p of await dbAll())await dbDel(p.id);renderProj();toast('Delete ho gaye')}}
 window.addEventListener('pagehide',()=>{if(clips.length)saveProj()});
 renderProj();
+
+/* ===== Link with Gupzy apps ===== */
+let gcOpener=null,gcOrigin='';
+window.addEventListener('message',async ev=>{const d=ev.data;if(!d||d.gupcut!=='files'||!/(^|\.)gupzy\.com$/.test(new URL(ev.origin).hostname))return;
+ gcOpener=ev.source;gcOrigin=ev.origin;const fl=(d.files||[]).filter(f=>f&&f.size);if(!fl.length)return;
+ $('#ex').textContent='Done';
+ const e={target:{files:fl,value:''}};await $('#f').onchange(e)});
+try{if(window.opener&&!window.opener.closed)window.opener.postMessage({gupcut:'ready'},'*')}catch(e){}
+const _save=save;
+save=async function(b,n){if(gcOpener){try{gcOpener.postMessage({gupcut:'result',blob:b,name:n},gcOrigin);toast('Gupzy par bhej diya');setTimeout(()=>{try{window.close()}catch(e){}},900);return}catch(e){}}return _save(b,n)};
 </script></body></html>

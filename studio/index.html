@@ -303,7 +303,7 @@ html #stBoot .bt{position:relative;z-index:1;opacity:0;visibility:visible!import
 </div>
 
 <div id="atStudio" class="hidden">
-  <div class="st-top"><div class="st-logo"><img src="/studio/genzura-g.png" alt=""><div class="nm"><b>Gupzy</b><span>studio</span></div></div><div style="display:flex;align-items:center;gap:6px"><button class="st-x" id="stPlus" title="Upload on Gupzy">&#8853;</button><button id="stAvBtn" aria-label="Account"></button></div></div>
+  <div class="st-top"><div class="st-logo"><img src="/studio/genzura-g.png" alt=""><div class="nm"><b>Gupzy</b><span>studio</span></div></div><div style="display:flex;align-items:center;gap:6px"><button class="st-x" id="stCut" title="Gupcut video editor">&#9986;</button><button class="st-x" id="stPlus" title="Upload on Gupzy">&#8853;</button><button id="stAvBtn" aria-label="Account"></button></div></div>
   <div class="st-body" id="stBody"></div>
   <div class="st-nav" id="stNav">
     <div class="st-sidechan" id="stSideChan"></div>
@@ -841,6 +841,7 @@ function sheet(items){
 }
 el('stNav').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; S.tab=b.dataset.t; render(); el('stBody').scrollTop=0; });
 el('stPlus').addEventListener('click',()=>openArainTube(''));
+el('stCut').addEventListener('click',()=>openExternal('https://gupzy.com/gupcut/'));
 el('stAvBtn').addEventListener('click',()=>sheet([
   { label:'Open Gupzy', fn:()=>openArainTube('') },
   { label:(document.documentElement.dataset.theme==='dark'?'Light theme':'Dark theme'), fn:toggleTheme },
