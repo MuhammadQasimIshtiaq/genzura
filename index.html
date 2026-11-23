@@ -1951,7 +1951,7 @@ function renderPendingUploads(){
   c.innerHTML = pendingUploads.map(p=> `
     <div class="video-card" style="opacity:0.6;">
       <div class="thumb-wrap reel-thumb">${p.thumbUrl ? `<img class="thumb" src="${p.thumbUrl}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(p.title)},${colorFor(p.title+'x')})"></div>`}<div class="duration">${p.status || 'Uploading…'}</div></div>
-      <div class="video-info"><div class="meta"><p class="title">${p.title}</p><div class="sub">${p.status || 'Uploading'}, please keep this tab open…</div></div></div>
+      <div class="video-info"><div class="meta"><p class="title">${p.title}</p><div class="sub">${p.status || 'Uploading'}. Keep the app or website open until it finishes uploading.</div></div></div>
     </div>`).join('');
 }
 let pending = { kind:null, file:null, url:null, chosenThumbBlob:null, chosenThumbUrl:null };
@@ -5219,21 +5219,21 @@ async function runBackgroundUpload(job){
       let up = job.file, upExt = ((job.file.name||'').split('.').pop()||'mp4').toLowerCase();
       let wl = null; try{ if(navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); }catch(e){}   /* keep the screen on while compressing */
       try{
-        item.status = 'Compressing 0% (keep this page open)'; renderPendingUploads();
-        const pr = await smartCompressVideo(job.file, 'long', pct=>{ item.status = `Compressing ${pct}% (keep this page open)`; renderPendingUploads(); });
+        item.status = 'Uploading 0%'; renderPendingUploads();
+        const pr = await smartCompressVideo(job.file, 'long', pct=>{ item.status = `Uploading ${Math.round(pct*0.4)}%`; renderPendingUploads(); });
         up = pr.file; if(pr.compressed) upExt = 'webm';
       }catch(e){ console.warn('long compress skipped', e); }
       finally{ try{ if(wl) wl.release(); }catch(e){} }
-      item.status = 'Uploading 0%'; renderPendingUploads();
-      videoURL = await uploadToB2(up, pct=>{ item.status = `Uploading ${pct}%`; renderPendingUploads(); }, upExt);
+      item.status = 'Uploading 40%'; renderPendingUploads();
+      videoURL = await uploadToB2(up, pct=>{ item.status = `Uploading ${40+Math.round(pct*0.6)}%`; renderPendingUploads(); }, upExt);
       provider = 'b2';
       try{
         const tb = await makeVideoThumb(job.file);
         if(tb) thumbURL = await uploadToCloudinary(tb, 'image', null, `thumb_${currentUser.uid}_${ts}.jpg`);
       }catch(e){ console.warn('thumb', e); }
     }else{
-    item.status = 'Compressing 0%'; renderPendingUploads();
-    const pr = await smartCompressVideo(job.file, 'upload', pct=>{ item.status = `Compressing ${pct}%`; renderPendingUploads(); });
+    item.status = 'Uploading…'; renderPendingUploads();
+    const pr = await smartCompressVideo(job.file, 'upload', pct=>{ item.status = `Uploading ${Math.round(pct*0.6)}%`; renderPendingUploads(); });
     fileToUpload = pr.file; ext = pr.ext;
     if(!pr.compressed){ const oe = ((job.file.name||'').split('.').pop()||'').toLowerCase(); if(/^(mp4|m4v|mov|mkv|avi|wmv|flv|webm|3gp|3g2|mpg|mpeg|mts|m2ts|ts|ogv|ogg|vob|mxf|asf|f4v)$/.test(oe)) ext = oe; }
     item.status = 'Uploading…'; renderPendingUploads();
