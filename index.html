@@ -5080,6 +5080,8 @@ function vcProfiles(){
     upload:{ longPortrait:1280, longLandscape:960, fps:24, bpp:0.055, minBps:400000, maxBps:1600000, audioBps:64000, maxCompressSec:1200 },
     /* stories + posts (short clips) */
     short: { longPortrait:1280, longLandscape:960, fps:24, bpp:0.050, minBps:350000, maxBps:1200000, audioBps:48000, maxCompressSec:180 },
+    /* long videos: 720p-class, aims at roughly 150 MB per 10 minutes at most, slow (real time) so only up to 2 hours */
+    long:  { longPortrait:1280, longLandscape:1280, fps:24, bpp:0.06, minBps:350000, maxBps:1500000, audioBps:64000, maxCompressSec:7200 },
     /* chat videos: smallest */
     chat:  { longPortrait:960,  longLandscape:720, fps:24, bpp:0.050, minBps:250000, maxBps:900000,  audioBps:40000, maxCompressSec:600 }
   };
@@ -5102,6 +5104,7 @@ async function smartCompressVideo(file, kind, onProgress){
   const info = await vcProbe(file);
   if(!info || !isFinite(info.duration) || info.duration <= 0 || !info.w || !info.h){ if(must) throw new Error('Could not read video for compression'); return out; }
   const t = vcTarget(info, prof);
+  if(kind === 'long'){ t.bps = Math.round(Math.min(prof.maxBps, Math.max(prof.minBps, 150 * 1048576 * 8 / info.duration))); }   /* aim at about 150 MB when the video is short enough */
   if(!must){
     if(info.duration > prof.maxCompressSec) return out;                           /* too long to re-encode in real time */
     const curBps = file.size * 8 / info.duration;
@@ -5133,7 +5136,7 @@ function vcProbe(file){
 }
 
 /* ---------- long videos: Backblaze B2 (through the Gupzy worker) ---------- */
-async function uploadToB2(file, onPct){
+async function uploadToB2(file, onPct, extHint){
   const call = async (path, body)=>{
     const tok = await currentUser.getIdToken();
     const r = await fetch(AT_API_BASE.replace(/\/+$/,'') + path, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify(body) });
@@ -5141,7 +5144,7 @@ async function uploadToB2(file, onPct){
     if(!r.ok) throw new Error(d.error || ('Upload error ' + r.status));
     return d;
   };
-  let ext = ((file.name||'').split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
+  let ext = (extHint || (file.name||'').split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
   const init = await call('/b2/init', { size:file.size, ext });
   const total = Math.ceil(file.size / init.partSize);
   let doneBytes = 0;
@@ -5213,8 +5216,16 @@ async function runBackgroundUpload(job){
     let videoURL = '', thumbURL = null, provider = 'cloudinary';
     if(job.kind === 'long'){
       /* long videos go to Backblaze B2 (in parts, no re-encoding); the thumbnail is a frame cut here and kept on Cloudinary */
+      let up = job.file, upExt = ((job.file.name||'').split('.').pop()||'mp4').toLowerCase();
+      let wl = null; try{ if(navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); }catch(e){}   /* keep the screen on while compressing */
+      try{
+        item.status = 'Compressing 0% (keep this page open)'; renderPendingUploads();
+        const pr = await smartCompressVideo(job.file, 'long', pct=>{ item.status = `Compressing ${pct}% (keep this page open)`; renderPendingUploads(); });
+        up = pr.file; if(pr.compressed) upExt = 'webm';
+      }catch(e){ console.warn('long compress skipped', e); }
+      finally{ try{ if(wl) wl.release(); }catch(e){} }
       item.status = 'Uploading 0%'; renderPendingUploads();
-      videoURL = await uploadToB2(job.file, pct=>{ item.status = `Uploading ${pct}%`; renderPendingUploads(); });
+      videoURL = await uploadToB2(up, pct=>{ item.status = `Uploading ${pct}%`; renderPendingUploads(); }, upExt);
       provider = 'b2';
       try{
         const tb = await makeVideoThumb(job.file);
