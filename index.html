@@ -7278,6 +7278,7 @@ main.insertAdjacentHTML('afterbegin',
  '<div class="view" id="homeView"><div id="homeStories"></div><div id="homeFeed"></div></div>'+
  '<div class="view" id="notifView"><div class="ig-nh">Activity</div><div id="notifList"></div></div>');
 $('shortsView').classList.remove('active');
+{const lv=$('longView');if(lv&&$('homeStories'))lv.insertBefore($('homeStories'),lv.querySelector('.lg-top'));}
 $('homeStories').appendChild($('storyTray'));
 
 /* ---------- feed ---------- */
@@ -7538,7 +7539,7 @@ $('igCs').onclick=sendC;$('igCi').addEventListener('keydown',e=>{if(e.key==='Ent
 
 /* ---------- create post ---------- */
 $('root').insertAdjacentHTML('beforeend',
- '<div class="ig-ov" id="igNew"><div class="ig-ov-h"><button class="ig-x" id="igNx">&times;</button><h3>New post</h3><button class="ig-go" id="igShare" disabled>Share</button></div>'+
+ '<div class="ig-ov" id="igNew"><div class="ig-ov-h"><button class="ig-x" id="igNx">&times;</button><h3>New post · Step 2 of 2</h3><button class="ig-go" id="igShare" disabled>Share</button></div>'+
  '<div class="ig-ov-b"><div id="igPickBox" class="ig-pick"><div>Choose photos or videos (up to 10, videos up to 90 sec)</div><button id="igPickBtn">Select from gallery</button></div>'+
  '<div id="igEdit" class="hidden"><div class="ig-prev" id="igPrev"></div><div class="ig-thumbs" id="igThumbs"></div><textarea id="igCaption" maxlength="2200" placeholder="Write a caption…"></textarea><div class="ig-capsule"><label for="igCapSel">⏳ Time capsule</label><select id="igCapSel"><option value="0">Off — show now</option><option value="6m">Unlock in 6 months</option><option value="1y">Unlock in 1 year</option><option value="date">Pick a date…</option></select><input type="date" id="igCapDate" class="hidden"><small>Friends will see only a locked box until the date.</small></div><label style="display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.4;padding:6px 14px;color:var(--text-faint);"><input type="checkbox" id="igOwn" style="margin-top:3px;flex-shrink:0;"><span>I confirm this is my own content (or I have the right to upload it) and it does not infringe anyone&#39;s copyright.</span></label><div class="ig-prog" id="igProg"><i id="igProgF"></i></div><div class="ig-hint" id="igHint"></div></div></div></div>'+
  '<input type="file" id="igFile" accept="image/*,video/*" class="hidden">');
@@ -7606,38 +7607,83 @@ $('igThumbs').addEventListener('click',e=>{
 });
 $('igNx').onclick=closeNew;window.__gzOpenNew=openNew;
 function shrink(file){return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(file);img.onload=()=>{const M=1600;let w=img.naturalWidth,h=img.naturalHeight;const k=Math.min(1,M/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);c.toBlob(b=>{URL.revokeObjectURL(u);b?res(b):rej(new Error('compress'));},'image/jpeg',0.86);};img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('decode'));};img.src=u;});}
-$('igShare').onclick=async()=>{
-  if(busy||!files.length)return;
-  const unlockMs=capUnlockMs();if(unlockMs===-1){toast('Pick an unlock date (at least 2 days from today)');return;}
-  busy=true;$('igShare').disabled=true;$('igProg').classList.add('show');
-  const media=[];let stage='upload';$('igHint').style.color='';
+function renderPostPending(){ try{ renderPendingUploads(); }catch(e){} }
+async function runPostJob(job){
+  const item={id:'pending_post_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),title:job.title||'New post',thumbUrl:null,status:'Uploading…'};
+  pendingUploads.push(item);renderPostPending();
+  let stage='upload';
   try{
+    const media=[],files=job.files;
     for(let i=0;i<files.length;i++){
-      $('igHint').textContent=`Finishing ${i+1}/${files.length}…`;$('igProgF').style.width='0%';
+      item.status=`Uploading ${i+1}/${files.length}…`;renderPostPending();
       const f=files[i];
       if(f.type==='image'&&!/gif/i.test(f.file.type)&&edDirty(f.adj)){
-        let up=f.file,ext='jpg';try{up=await renderBlob(f);}catch(e){up=null;}
-        if(up){const url=await uploadToCloudinary(up,f.type,$('igProgF'),`post_${currentUser.uid}_${Date.now()}_${i}.${ext}`);media.push({url,type:f.type});continue;}
+        let up=null;try{up=await renderBlob(f);}catch(e){up=null;}
+        if(up){const url=await uploadToCloudinary(up,f.type,null,`post_${currentUser.uid}_${Date.now()}_${i}.jpg`);media.push({url,type:f.type});continue;}
       }
       if(!f.up)startPostUp(f);
-      let m;try{m=await f.up;}catch(e){f.up=null;startPostUp(f);m=await f.up;}   /* the early upload failed: try once more now */
-      $('igProgF').style.width='100%';media.push(m);
+      let m;try{m=await f.up;}catch(e){f.up=null;startPostUp(f);m=await f.up;}
+      media.push(m);
     }
-    stage='save';
-    const capT=$('igCaption').value.trim();
-    const fields={tags:extractTags(capT),caption:capT,media,...(unlockMs>0?{unlockAt:firebase.firestore.Timestamp.fromMillis(unlockMs),capsule:true}:{}),tagged:tagged.map(u=>({uid:u.uid,name:u.name,logo:u.logo||null,handle:u.handle||''})),taggedUids:tagged.map(u=>u.uid)};
+    stage='save';item.status='Sending for review…';renderPostPending();
+    const capT=job.caption;
+    const fields={tags:extractTags(capT),caption:capT,media,...(job.unlockMs>0?{unlockAt:firebase.firestore.Timestamp.fromMillis(job.unlockMs),capsule:true}:{}),tagged:job.tagged.map(u=>({uid:u.uid,name:u.name,logo:u.logo||null,handle:u.handle||''})),taggedUids:job.tagged.map(u=>u.uid)};
     let nref=null;
-    if(postDraft){try{nref=await postDraft.p;}catch(e){nref=null;}}
-    if(nref){await nref.update({...fields,detailsDone:true});}   /* the draft the admin already sees gets its final media and caption */
+    if(job.draft){try{nref=await job.draft.p;}catch(e){nref=null;}}
+    if(nref){await nref.update({...fields,detailsDone:true});}
     else nref=await db.collection('posts').add({...fields,uid:currentUser.uid,channelName:currentChannel.name,channelLogo:currentChannel.logoURL||null,status:'pending',likesCount:0,commentsCount:0,createdAt:FV.serverTimestamp()});
-    postDraft=null;
     notifyMentions(capT,nref.id,thumbOf({media}));
-    tagged.forEach(u=>notify(u.uid,'tag',{postId:nref.id,thumb:thumbOf({media})}));
-    busy=false;$('igProg').classList.remove('show');$('igHint').textContent='';
-    $('igNew').classList.remove('show');files.forEach(f=>URL.revokeObjectURL(f.url));files=[];tagged=[];renderTags();
-    toast(unlockMs>0?'⏳ Time capsule sealed until '+capDateStr(unlockMs):'Post sent for review ⏳');goTab('homeView');loadFeed(true);document.dispatchEvent(new Event('ig:posted'));
-  }catch(er){console.error('post fail',stage,er);busy=false;$('igShare').disabled=false;$('igProg').classList.remove('show');$('igHint').style.color='#ff5c5c';$('igHint').textContent='Post fail ('+(stage==='upload'?'Cloudinary upload':'Firebase save')+'): '+(er&&er.message||er);toast('Post fail');}
+    job.tagged.forEach(u=>notify(u.uid,'tag',{postId:nref.id,thumb:thumbOf({media})}));
+    toast(job.unlockMs>0?'⏳ Time capsule sealed until '+capDateStr(job.unlockMs):'Post sent for review ⏳');
+    loadFeed(true);document.dispatchEvent(new Event('ig:posted'));
+  }catch(er){
+    console.error('post fail',stage,er);
+    if(job.draft){job.draft.cancelled=true;if(job.draft.ref){try{job.draft.ref.delete().catch(()=>{});}catch(e){}}}
+    toast('Post failed: '+(er&&er.message||er));
+  }finally{
+    job.files.forEach(f=>{try{URL.revokeObjectURL(f.url)}catch(e){}});
+    const k=pendingUploads.indexOf(item);if(k>-1)pendingUploads.splice(k,1);renderPostPending();
+  }
+}
+window.__gzRunPostJob=runPostJob;
+$('igShare').onclick=()=>{
+  if(busy||!files.length)return;
+  const unlockMs=capUnlockMs();if(unlockMs===-1){toast('Pick an unlock date (at least 2 days from today)');return;}
+  const job={files:files.slice(),tagged:tagged.slice(),draft:postDraft,caption:$('igCaption').value.trim(),unlockMs,title:'New post'};
+  postDraft=null;files=[];tagged=[];renderTags();
+  $('igNew').classList.remove('show');
+  toast('Uploading in the background. You can keep using the app.');
+  runPostJob(job);
 };
+
+/* ---------- text post (rendered as an image post) ---------- */
+(function(){
+  const BG=[['#4a5cff','#8b5cf6'],['#ff6a3d','#ff3d81'],['#11998e','#38ef7d'],['#232526','#414345'],['#f7971e','#ffd200'],['#00c6ff','#0072ff']];
+  let bi=0;
+  $('root').insertAdjacentHTML('beforeend','<div class="ig-ov" id="igTxt"><div class="ig-ov-h"><button class="ig-x" id="igTxX">&times;</button><h3>Text post</h3><button class="ig-go" id="igTxGo" disabled>Share</button></div><div class="ig-ov-b" style="padding:14px"><div id="igTxBox" style="border-radius:16px;min-height:300px;display:flex;align-items:center;justify-content:center;padding:20px"><textarea id="igTxIn" maxlength="280" placeholder="Type something…" style="width:100%;background:none;border:0;outline:0;resize:none;text-align:center;color:#fff;font-size:26px;font-weight:700;min-height:240px"></textarea></div><div id="igTxSw" style="display:flex;gap:10px;justify-content:center;margin:14px 0"></div><label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="igTxOwn"> I confirm this is my own content</label></div></div>');
+  function paint(){const g=BG[bi];$('igTxBox').style.background=`linear-gradient(135deg,${g[0]},${g[1]})`;$('igTxSw').innerHTML=BG.map((c,i)=>`<button data-i="${i}" style="width:34px;height:34px;border-radius:50%;border:${i===bi?'3px solid var(--text,#000)':'2px solid transparent'};background:linear-gradient(135deg,${c[0]},${c[1]})"></button>`).join('');chk();}
+  function chk(){$('igTxGo').disabled=!$('igTxIn').value.trim()||!$('igTxOwn').checked;}
+  $('igTxSw').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){bi=+b.dataset.i;paint();}});
+  $('igTxIn').addEventListener('input',chk);$('igTxOwn').addEventListener('change',chk);
+  $('igTxX').onclick=()=>$('igTxt').classList.remove('show');
+  window.gzOpenTextPost=()=>{if(!requireAuth())return;$('igTxIn').value='';$('igTxOwn').checked=false;bi=0;paint();$('igTxt').classList.add('show');};
+  function wrap(c,t,w){const out=[];t.split('\n').forEach(par=>{let line='';par.split(' ').forEach(wd=>{const x=line?line+' '+wd:wd;if(c.measureText(x).width>w&&line){out.push(line);line=wd;}else line=x;});out.push(line);});return out;}
+  $('igTxGo').onclick=()=>{
+    const text=$('igTxIn').value.trim();if(!text)return;
+    const S=1080,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d'),g=BG[bi];
+    const gr=c.createLinearGradient(0,0,S,S);gr.addColorStop(0,g[0]);gr.addColorStop(1,g[1]);c.fillStyle=gr;c.fillRect(0,0,S,S);
+    c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
+    let fs=84,lines;for(;fs>=36;fs-=6){c.font=`700 ${fs}px sans-serif`;lines=wrap(c,text,S-170);if(lines.length*fs*1.25<=S-200)break;}
+    const lh=fs*1.25,y0=S/2-(lines.length-1)*lh/2;lines.forEach((l,i)=>c.fillText(l,S/2,y0+i*lh));
+    cv.toBlob(b=>{
+      if(!b){toast('Could not create the post');return;}
+      const file=new File([b],'text.jpg',{type:'image/jpeg'}),url=URL.createObjectURL(b);
+      const nf={file,type:'image',url,adj:{p:'none',b:100,c:100,s:100,r:0}};startPostUp(nf);
+      $('igTxt').classList.remove('show');toast('Uploading in the background. You can keep using the app.');
+      runPostJob({files:[nf],tagged:[],draft:null,caption:'',unlockMs:0,title:'New text post'});
+    },'image/jpeg',.9);
+  };
+})();
 
 /* ---------- photo filters / editing ---------- */
 const PRESETS={none:{n:'Normal',b:100,c:100,s:100,g:0,sp:0},vivid:{n:'Vivid',b:104,c:115,s:145,g:0,sp:0},warm:{n:'Warm',b:105,c:100,s:115,g:0,sp:28},vintage:{n:'Vintage',b:106,c:88,s:80,g:0,sp:45},fade:{n:'Fade',b:112,c:84,s:85,g:0,sp:0},drama:{n:'Drama',b:94,c:132,s:90,g:0,sp:0},mono:{n:'B&W',b:100,c:112,s:100,g:100,sp:0},noir:{n:'Noir',b:88,c:145,s:100,g:100,sp:0},sepia:{n:'Sepia',b:100,c:100,s:100,g:0,sp:100}};
@@ -14261,7 +14307,7 @@ window.gzAiRowHTML=function(kind){
 <style id="gzDesktopCenter">
 /* desktop: the home feed (stories, aura row, posts) sits in the middle of the page */
 @media (min-width:900px){
-  #homeView > #homeStories, #homeView > #auStrip, #homeView > #homeFeed{width:min(630px,100%);margin-left:auto;margin-right:auto;box-sizing:border-box;}
+  #homeView > #homeStories, #homeView > #auStrip, #homeView > #homeFeed, #longView > #homeStories, #longView > #auStrip{width:min(630px,100%);margin-left:auto;margin-right:auto;box-sizing:border-box;}
 }
 </style>
 <style id="gzPPcss">
@@ -14382,12 +14428,11 @@ document.addEventListener('pointerdown',function(e){
   };
   root.insertAdjacentHTML('beforeend',
    '<div class="ig-ov" id="gzCp">'
-   +'<div class="ig-ov-h cp-h" style="border:0;padding:14px 16px 10px;justify-content:flex-start"><button class="cp-x" id="gzCpX" aria-label="Close"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div><div class="cp-t">Create post</div><div class="cp-s">Step 1 of 4</div></div></div>'
-   +'<div class="cp-bar"><i></i><i></i><i></i><i></i></div>'
+   +'<div class="ig-ov-h cp-h" style="border:0;padding:14px 16px 10px;justify-content:flex-start"><button class="cp-x" id="gzCpX" aria-label="Close"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div><div class="cp-t">Create</div><div class="cp-s">Step 1 of 2: choose</div></div></div>'
+   +'<div class="cp-bar"><i></i><i></i></div>'
    +'<div class="cp-q">What do you want to share?</div>'
    +'<div class="cp-grid">'
-   +'<button class="cp-tile" id="gzCpPhoto"><span class="cp-ic">'+ic.photo+'</span>Photo</button>'
-   +'<button class="cp-tile" id="gzCpCam"><span class="cp-ic">'+ic.cam+'</span>Camera</button>'
+   +'<button class="cp-tile" id="gzCpPhoto"><span class="cp-ic">'+ic.photo+'</span>Post</button>'
    +'<button class="cp-tile" id="gzCpVid"><span class="cp-ic v">'+ic.vid+'</span>Short</button>'
    +'<button class="cp-tile" id="gzCpLong"><span class="cp-ic v">'+ic.vid+'</span>Long video</button>'
    +'<button class="cp-tile" id="gzCpTxt"><span class="cp-ic">'+ic.txt+'</span>Text</button>'
@@ -14404,16 +14449,14 @@ document.addEventListener('pointerdown',function(e){
     close();
     try{ window.__gzOpenNew(); }catch(e){ return; }
     var f=$('igFile'); if(!f) return;
-    if(mode==='photo'){ f.accept='image/*'; f.removeAttribute('capture'); }
-    else if(mode==='cam'){ f.accept='image/*,video/*'; f.setAttribute('capture','environment'); }
+    f.accept='image/*,video/*'; f.removeAttribute('capture');
     setTimeout(function(){ f.click(); setTimeout(function(){ f.accept='image/*,video/*'; f.removeAttribute('capture'); },1500); },60);
   }
-  $('gzCpPhoto').onclick=function(){ viaNew('photo'); };
-  $('gzCpCam').onclick=function(){ viaNew('cam'); };
-  $('gzCpVid').onclick=function(){ close(); var b=$('sheetShort'); if(b) b.click(); };
+  $('gzCpPhoto').onclick=function(){ viaNew('post'); };
+    $('gzCpVid').onclick=function(){ close(); var b=$('sheetShort'); if(b) b.click(); };
   $('gzCpLong').onclick=function(){ close(); if(window.gzStartLong) window.gzStartLong(); };
   $('gzCpStory').onclick=function(){ close(); var b=$('sheetStory'); if(b) b.click(); };
-  $('gzCpTxt').onclick=function(){ try{ toast('Text posts are coming soon'); }catch(e){} };
+  $('gzCpTxt').onclick=function(){ close(); if(window.gzOpenTextPost) window.gzOpenTextPost(); };
   /* the sheet's own handlers only close the old sheet; make sure it never stays open */
   var sb=$('sheetBackdrop'); if(sb) new MutationObserver(function(){ if(sb.classList.contains('show')) sb.classList.remove('show'); }).observe(sb,{attributes:true,attributeFilter:['class']});
 
@@ -15626,7 +15669,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function render(){
     var box=$('longFeed');if(!box)return;
     var L=list.filter(function(v){return !v.underReview&&v.videoURL&&!(window.isBlockedUid&&isBlockedUid(v.channelId))});
-    if(!L.length){box.innerHTML='<div class="lg-empty">Abhi koi long video nahi.<br>Plus (+) dabao aur <b>Long video</b> upload karo.</div>';return}
+    if(!L.length){box.innerHTML='<div class="lg-empty">No long videos yet.<br>Tap + and choose <b>Long video</b> to upload one.</div>';return}
     box.innerHTML=L.map(function(v,i){
       var d=dur(v.dur);
       return '<div class="lg-card" data-i="'+i+'"><div class="lg-th">'+(v.thumbURL?'<img loading="lazy" src="'+esc(v.thumbURL)+'" alt="">':'')+(d?'<span class="lg-d">'+d+'</span>':'')+'</div>'
@@ -15640,7 +15683,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     var col=firebase.firestore().collection('videos');
     var h=function(snap){list=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())});list.sort(function(a,b){return ms(b)-ms(a)});render()};
     col.where('kind','==','long').orderBy('createdAt','desc').limit(60).onSnapshot(h,function(){
-      col.where('kind','==','long').limit(200).onSnapshot(h,function(e){var b=$('longFeed');if(b)b.innerHTML='<div class="lg-empty">Videos load nahi hue.</div>'})});
+      col.where('kind','==','long').limit(200).onSnapshot(h,function(e){var b=$('longFeed');if(b)b.innerHTML='<div class="lg-empty">Could not load videos.</div>'})});
   }
   document.addEventListener('click',function(e){
     var c=e.target.closest('#longFeed .lg-card');if(!c)return;
