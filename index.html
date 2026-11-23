@@ -1945,10 +1945,16 @@ let myFollowingCount = 0;
 let pfActiveTab = 'reels';
 let myReferrals = [];
 let pendingUploads = [];
+window.gzDismissUpload = id=>{ pendingUploads = pendingUploads.filter(p=>p.id!==id); renderPendingUploads(); };
+window.gzRetryUpload = id=>{ const p = pendingUploads.find(x=>x.id===id); if(!p||!p.job) return; pendingUploads = pendingUploads.filter(x=>x.id!==id); renderPendingUploads(); const j = p.job; j.failed = false; runBackgroundUpload(j); };
 function renderPendingUploads(){
   const c = document.getElementById('pendingUploadsContainer');
   if(!c) return;
-  c.innerHTML = pendingUploads.map(p=> `
+  c.innerHTML = pendingUploads.map(p=> p.failed ? `
+    <div class="video-card" style="border:1px solid #e5484d;border-radius:12px;padding:10px;">
+      <div class="video-info"><div class="meta"><p class="title">${p.title}</p><div class="sub" style="color:#e5484d">${String(p.status).replace(/[<>&]/g,'')}</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button onclick="gzRetryUpload('${p.id}')" style="padding:7px 14px;border-radius:16px;border:0;background:#4a5cff;color:#fff;font-weight:700">Try again</button><button onclick="gzDismissUpload('${p.id}')" style="padding:7px 14px;border-radius:16px;border:0;background:#8883;font-weight:600">Remove</button></div></div></div>
+    </div>` : `
     <div class="video-card" style="opacity:0.6;">
       <div class="thumb-wrap reel-thumb">${p.thumbUrl ? `<img class="thumb" src="${p.thumbUrl}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(p.title)},${colorFor(p.title+'x')})"></div>`}<div class="duration">${p.status || 'Uploading…'}</div></div>
       <div class="video-info"><div class="meta"><p class="title">${p.title}</p><div class="sub">${p.status || 'Uploading'}. Keep the app or website open until it finishes uploading.</div></div></div>
@@ -5081,7 +5087,7 @@ function vcProfiles(){
     /* stories + posts (short clips) */
     short: { longPortrait:1280, longLandscape:960, fps:24, bpp:0.050, minBps:350000, maxBps:1200000, audioBps:48000, maxCompressSec:180 },
     /* long videos: 720p-class, aims at roughly 150 MB per 10 minutes at most, slow (real time) so only up to 2 hours */
-    long:  { longPortrait:1280, longLandscape:1280, fps:24, bpp:0.06, minBps:350000, maxBps:1500000, audioBps:64000, maxCompressSec:7200 },
+    long:  { longPortrait:1280, longLandscape:1280, fps:24, bpp:0.06, minBps:350000, maxBps:1500000, audioBps:64000, maxCompressSec:1800 },
     /* chat videos: smallest */
     chat:  { longPortrait:960,  longLandscape:720, fps:24, bpp:0.050, minBps:250000, maxBps:900000,  audioBps:40000, maxCompressSec:600 }
   };
@@ -5136,16 +5142,24 @@ function vcProbe(file){
 }
 
 /* ---------- long videos: Backblaze B2 (through the Gupzy worker) ---------- */
-async function uploadToB2(file, onPct, extHint){
+async function uploadToB2(file, onPct, extHint, preInit){
   const call = async (path, body)=>{
-    const tok = await currentUser.getIdToken();
-    const r = await fetch(AT_API_BASE.replace(/\/+$/,'') + path, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify(body) });
-    const d = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(d.error || ('Upload error ' + r.status));
-    return d;
+    let last = null;
+    for(let a=1; a<=6; a++){
+      try{
+        const tok = await currentUser.getIdToken(true);
+        const r = await fetch(AT_API_BASE.replace(/\/+$/,'') + path, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify(body) });
+        const d = await r.json().catch(()=>({}));
+        if(r.ok) return d;
+        last = new Error(d.error || ('Upload error ' + r.status));
+        if(r.status >= 400 && r.status < 500 && r.status !== 429) throw last;   /* real refusal: do not retry */
+      }catch(e){ last = e; if(e === last && /refus|sign in|too large|Empty|bad request|not set up/i.test(e.message||'')) throw e; }
+      await new Promise(r=>setTimeout(r, 2000*a));
+    }
+    throw new Error((last && last.message === 'Failed to fetch') ? 'Could not reach the Gupzy server (video upload). Check your internet and that the worker is updated.' : (last && last.message) || 'Upload failed');
   };
   let ext = (extHint || (file.name||'').split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
-  const init = await call('/b2/init', { size:file.size, ext });
+  const init = (preInit && preInit.size === file.size) ? preInit.init : await call('/b2/init', { size:file.size, ext });
   const total = Math.ceil(file.size / init.partSize);
   let doneBytes = 0;
   for(let n=1; n<=total; n++){
@@ -5174,6 +5188,16 @@ async function uploadToB2(file, onPct, extHint){
   const fin = await call('/b2/done', { key:init.key, uploadId:init.uploadId });
   if(!fin.url) throw new Error('Upload could not be finished');
   return fin.url;
+}
+async function b2Precheck(file){
+  /* fail fast: talk to the server BEFORE spending a long time compressing */
+  const ext = ((file.name||'').split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const tok = await currentUser.getIdToken(true);
+  let r; try{ r = await fetch(AT_API_BASE.replace(/\/+$/,'') + '/b2/init', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify({ size:file.size, ext }) }); }
+  catch(e){ throw new Error('Could not reach the Gupzy server for video upload. Update the worker (arain-api) and check your internet.'); }
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error || ('Video storage error ' + r.status));
+  return { size:file.size, init:d };
 }
 function makeVideoThumb(file){
   return new Promise(res=>{
@@ -5207,7 +5231,7 @@ async function runBackgroundUpload(job){
   const item = { id: placeholderId, title: 'New ' + (job.kind==='short' ? 'reel' : 'video'), thumbUrl: null, status: 'Uploading…' };
   pendingUploads.push(item);
   renderPendingUploads();
-  let docRef = null;
+  let docRef = null, failedUpload = false;
   try{
     const ts = Date.now();
     let fileToUpload = job.file;
@@ -5217,6 +5241,8 @@ async function runBackgroundUpload(job){
     if(job.kind === 'long'){
       /* long videos go to Backblaze B2 (in parts, no re-encoding); the thumbnail is a frame cut here and kept on Cloudinary */
       let up = job.file, upExt = ((job.file.name||'').split('.').pop()||'mp4').toLowerCase();
+      item.status = 'Starting upload…'; renderPendingUploads();
+      const pre = await b2Precheck(job.file);
       let wl = null; try{ if(navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); }catch(e){}   /* keep the screen on while compressing */
       try{
         item.status = 'Uploading 0%'; renderPendingUploads();
@@ -5225,7 +5251,7 @@ async function runBackgroundUpload(job){
       }catch(e){ console.warn('long compress skipped', e); }
       finally{ try{ if(wl) wl.release(); }catch(e){} }
       item.status = 'Uploading 40%'; renderPendingUploads();
-      videoURL = await uploadToB2(up, pct=>{ item.status = `Uploading ${40+Math.round(pct*0.6)}%`; renderPendingUploads(); }, upExt);
+      videoURL = await uploadToB2(up, pct=>{ item.status = `Uploading ${40+Math.round(pct*0.6)}%`; renderPendingUploads(); }, upExt, pre);
       provider = 'b2';
       try{
         const tb = await makeVideoThumb(job.file);
@@ -5276,9 +5302,12 @@ async function runBackgroundUpload(job){
   }catch(err){
     job.failed = true;
     if(docRef){ try{ await docRef.delete(); }catch(e){} }
+    console.error('upload failed', err);
     toast('Upload failed: ' + err.message);
+    item.failed = true; item.status = 'Upload failed: ' + (err && err.message || 'unknown error'); item.job = job;
+    failedUpload = true;
   }finally{
-    pendingUploads = pendingUploads.filter(p=>p.id !== placeholderId);
+    if(!failedUpload) pendingUploads = pendingUploads.filter(p=>p.id !== placeholderId);
     renderPendingUploads();
   }
 }
