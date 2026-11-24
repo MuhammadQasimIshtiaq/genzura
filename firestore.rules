@@ -183,7 +183,14 @@ service cloud.firestore {
         isAdmin()
         // owner edits (title, desc, boost, name/logo sync ...) but never counters / identity
         || (resource.data.channelId == me()
-            && !changed().hasAny(['views', 'likesCount', 'commentsCount', 'sharesCount', 'watchCount', 'watchPctSum', 'skipsCount', 'channelId', 'createdAt', 'status', 'reviewedBy', 'reviewedAt', 'rejectReason', 'videoURL'])
+            && !changed().hasAny(['views', 'likesCount', 'commentsCount', 'sharesCount', 'watchCount', 'watchPctSum', 'skipsCount', 'channelId', 'createdAt', 'status', 'reviewedBy', 'reviewedAt', 'rejectReason'])
+            // videoURL: only once, to swap the admin's review copy for the compressed upload (own storage only)
+            && (!changed().hasAny(['videoURL'])
+                || (resource.data.get('reviewCopy', false) == true
+                    && request.resource.data.get('reviewCopy', false) == false
+                    && request.resource.data.videoURL is string
+                    && (request.resource.data.videoURL.matches('https://res\\.cloudinary\\.com/rct4qeol/video/upload/.*')
+                        || request.resource.data.videoURL.matches('https://[^/]+/v/' + me() + '/.*'))))
             // paid Boost (coins): boostUntil can only change together with a real boost purchase
             && (!changed().hasAny(['boostUntil']) || paidBoost(vid, 'reel')))
         // likes counter: +1 only with my like doc, -1 only after my like doc is gone

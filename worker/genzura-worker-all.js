@@ -1393,6 +1393,27 @@ async function b2Handle(request, env, path) {
     if (!r.ok || /<Error>/.test(t)) { console.log("b2 complete failed " + r.status + " " + t.slice(0, 200)); return b2J(502, { error: "Could not finish the upload (" + r.status + ")" }); }
     return b2J(200, { ok: true, url: new URL(request.url).origin + "/" + "v/" + body.key.slice(2) });
   }
+  if (path === "/b2/delete") {
+    /* removes a file of this user's (the review copy that was replaced by the compressed one) */
+    if (!own(body.key)) return b2J(400, { error: "bad request" });
+    const r = await b2call(c, "DELETE", body.key, {});
+    return b2J(200, { ok: r.status === 204 || r.status === 200 || r.status === 404 });
+  }
+  if (path === "/cld/delete") {
+    /* removes this user's old Cloudinary video; needs CLD_API_KEY + CLD_API_SECRET secrets, otherwise it quietly does nothing */
+    const key = (env.CLD_API_KEY || "").trim(), sec = (env.CLD_API_SECRET || "").trim(), cloud = env.CLD_CLOUD_NAME || "rct4qeol";
+    if (!key || !sec) return b2J(200, { ok: false, skipped: "no Cloudinary secrets" });
+    const m = String(body.url || "").match(/^https:\/\/res\.cloudinary\.com\/([^/]+)\/video\/upload\/(?:[^/]*\/)*?(?:v\d+\/)?([^/]+?)(?:\.[A-Za-z0-9]{2,5})?(?:\?.*)?$/);
+    if (!m || m[1] !== cloud) return b2J(400, { error: "bad url" });
+    const publicId = decodeURIComponent(m[2]);
+    if (publicId.indexOf("_" + u.uid + "_") < 0) return b2J(403, { error: "not your video" });
+    const ts = String(Math.floor(Date.now() / 1000));
+    const sig = b2hex(await crypto.subtle.digest("SHA-1", b2enc.encode("public_id=" + publicId + "&timestamp=" + ts + sec)));
+    const fd = new URLSearchParams({ public_id: publicId, timestamp: ts, api_key: key, signature: sig });
+    const r = await fetch("https://api.cloudinary.com/v1_1/" + cloud + "/video/destroy", { method: "POST", body: fd });
+    const t = await r.text();
+    return b2J(200, { ok: r.ok && /"result":"(ok|not found)"/.test(t) });
+  }
   return b2J(404, { error: "unknown route" });
 }
 
@@ -1408,7 +1429,7 @@ export default {
         });
       }
     }
-    if (p.startsWith("/b2/") || p.startsWith("/v/")) return b2Handle(request, env, p);
+    if (p.startsWith("/b2/") || p.startsWith("/cld/") || p.startsWith("/v/")) return b2Handle(request, env, p);
     return BASE_HANDLER.fetch(request, env, ctx);
   },
   async scheduled(event, env, ctx) {

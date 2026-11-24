@@ -5142,7 +5142,7 @@ function vcProbe(file){
 }
 
 /* ---------- long videos: Backblaze B2 (through the Gupzy worker) ---------- */
-async function uploadToB2(file, onPct, extHint, preInit){
+async function uploadToB2(file, onPct, extHint, preInit, ctl){
   const call = async (path, body)=>{
     let last = null;
     for(let a=1; a<=6; a++){
@@ -5163,6 +5163,7 @@ async function uploadToB2(file, onPct, extHint, preInit){
   const total = Math.ceil(file.size / init.partSize);
   let doneBytes = 0;
   for(let n=1; n<=total; n++){
+    if(ctl && ctl.cancelled){ try{ await call('/b2/delete', { key:init.key }); }catch(e){} throw new Error('cancelled'); }
     const start = (n-1)*init.partSize, blob = file.slice(start, Math.min(file.size, start + init.partSize));
     let ok = false, lastErr = null;
     for(let attempt=1; attempt<=5 && !ok; attempt++){
@@ -5226,7 +5227,7 @@ function startEarlyUpload(file, kind){
   runBackgroundUpload(job);
   return job;
 }
-async function runBackgroundUpload(job){
+async function runBackgroundUploadClassic(job){
   const placeholderId = 'pending_' + Date.now() + '_' + Math.random().toString(36).slice(2,6);
   const item = { id: placeholderId, title: 'New ' + (job.kind==='short' ? 'reel' : 'video'), thumbUrl: null, status: 'Uploading…' };
   pendingUploads.push(item);
@@ -5307,6 +5308,123 @@ async function runBackgroundUpload(job){
     item.failed = true; item.status = 'Upload failed: ' + (err && err.message || 'unknown error'); item.job = job;
     failedUpload = true;
   }finally{
+    if(!failedUpload) pendingUploads = pendingUploads.filter(p=>p.id !== placeholderId);
+    renderPendingUploads();
+  }
+}
+
+/* ================================================================
+   REVIEW FIRST: the admin gets the ORIGINAL right away (while it is still being compressed).
+   The compressed copy replaces it when ready; the review copy is then deleted to save space.
+   If the admin rejects meanwhile, the upload stops and the user sees "rejected".
+================================================================ */
+function gzIsReviewFirst(job){ return job.kind === 'long' || (job.file && job.file.size <= MAX_VIDEO_UPLOAD_BYTES); }
+async function gzWorkerCall(path, body){
+  try{
+    const tok = await currentUser.getIdToken();
+    const r = await fetch(AT_API_BASE.replace(/\/+$/,'') + path, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify(body) });
+    return await r.json().catch(()=>null);
+  }catch(e){ return null; }
+}
+function gzDeleteStored(url, provider){
+  if(!url) return;
+  if(provider === 'b2'){ const m = String(url).match(/\/v\/(.+)$/); if(m) gzWorkerCall('/b2/delete', { key:'v/' + m[1] }); }
+  else gzWorkerCall('/cld/delete', { url });
+}
+async function runBackgroundUpload(job){
+  if(!gzIsReviewFirst(job)) return runBackgroundUploadClassic(job);
+  const placeholderId = 'pending_' + Date.now() + '_' + Math.random().toString(36).slice(2,6);
+  const isLong = job.kind === 'long';
+  const item = { id: placeholderId, title: 'New ' + (job.kind==='short' ? 'reel' : 'video'), thumbUrl: null, status: 'Uploading…' };
+  pendingUploads.push(item); renderPendingUploads();
+  let docRef = null, unsub = null, failedUpload = false;
+  job.cancelled = false;
+  const setSt = t=>{ if(!job.cancelled){ item.status = t; renderPendingUploads(); } };
+  try{
+    const ts = Date.now(), uid = currentUser.uid;
+    let origExt = ((job.file.name||'').split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'') || 'mp4';
+    if(!/^(mp4|m4v|mov|mkv|avi|wmv|flv|webm|3gp|3g2|mpg|mpeg|mts|m2ts|ts|ogv|ogg|vob|mxf|asf|f4v)$/.test(origExt)) origExt = 'mp4';
+    let pre = null;
+    if(isLong){ setSt('Starting upload…'); pre = await b2Precheck(job.file); }
+    /* compress in the background from the first second */
+    let wl = null; try{ if(navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); }catch(e){}
+    let cpct = 0, reviewDone = false;
+    const compP = smartCompressVideo(job.file, isLong ? 'long' : 'upload', pct=>{ cpct = pct; if(reviewDone) setSt(`Uploading ${Math.round(pct*0.6)}%`); })
+      .catch(e=>{ console.warn('compress skipped', e); return { file:job.file, compressed:false, ext:origExt }; })
+      .finally(()=>{ try{ if(wl) wl.release(); }catch(e){} });
+    /* 1) the original goes up first = the copy the admin reviews */
+    let reviewURL = '', thumbURL = null; const provider = isLong ? 'b2' : 'cloudinary';
+    if(isLong){
+      reviewURL = await uploadToB2(job.file, pct=>setSt(`Uploading ${Math.round(pct*0.3)}%`), origExt, pre, job);
+      try{ const tb = await makeVideoThumb(job.file); if(tb) thumbURL = await uploadToCloudinary(tb, 'image', null, `thumb_${uid}_${ts}.jpg`); }catch(e){ console.warn('thumb', e); }
+    }else{
+      reviewURL = await uploadToCloudinary(job.file, 'video', null, `video_${uid}_${ts}.${origExt}`);
+      if(reviewURL && reviewURL.includes('/video/upload/') && !/\.(mp4|webm)(\?.*)?$/i.test(reviewURL)) reviewURL = reviewURL.replace(/\.[a-z0-9]+(\?.*)?$/i, '.mp4');
+      if(reviewURL && reviewURL.includes('/video/upload/')) thumbURL = reviewURL.replace('/video/upload/', '/video/upload/so_1,f_jpg,q_auto,w_540/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
+    }
+    reviewDone = true;
+    /* 2) the admin sees it now */
+    docRef = await db.collection('videos').add({
+      title: 'New ' + (job.kind==='short' ? 'short' : 'video'), desc: '', category: (currentChannel && currentChannel.category) || '', visibility: 'Public', kind: job.kind,
+      thumbURL, videoURL: reviewURL, provider, reviewCopy: true,
+      channelId: uid, channelName: currentChannel.name, channelLogo: currentChannel.logoURL || null,
+      views: 0, dur: job.dur || 0, status: 'pending', detailsDone: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    /* rejected while we are still uploading: stop and tell the user */
+    unsub = docRef.onSnapshot(sn=>{
+      const d = sn.data();
+      if(d && d.status === 'rejected' && !job.cancelled){
+        job.cancelled = true;
+        item.status = 'Rejected by the reviewer. Upload stopped.'; renderPendingUploads();
+        toast('Your ' + (isLong ? 'video' : 'short') + ' was rejected. Upload stopped.');
+      }
+    }, ()=>{});
+    setSt(cpct >= 99 ? 'Uploading 60%' : `Uploading ${Math.round(cpct*0.6)}%`);
+    /* 3a) compressed copy replaces the review copy */
+    const finalFlow = (async()=>{
+      const pr = await compP;
+      if(job.cancelled) return;
+      if(!pr.compressed){ await docRef.update({ reviewCopy:false }); return; }   /* nothing to replace: the original IS the video */
+      setSt('Uploading 60%');
+      let finalURL = '';
+      if(isLong) finalURL = await uploadToB2(pr.file, pct=>setSt(`Uploading ${60+Math.round(pct*0.4)}%`), 'webm', null, job);
+      else{
+        finalURL = await uploadToCloudinary(pr.file, 'video', null, `video_${uid}_${ts}c.${pr.ext}`);
+        if(finalURL && finalURL.includes('/video/upload/') && !/\.(mp4|webm)(\?.*)?$/i.test(finalURL)) finalURL = finalURL.replace(/\.[a-z0-9]+(\?.*)?$/i, '.mp4');
+      }
+      if(job.cancelled){ gzDeleteStored(finalURL, provider); return; }
+      const upd = { videoURL: finalURL, reviewCopy: false };
+      if(!isLong && finalURL.includes('/video/upload/')) upd.thumbURL = finalURL.replace('/video/upload/', '/video/upload/so_1,f_jpg,q_auto,w_540/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
+      await docRef.update(upd);
+      gzDeleteStored(reviewURL, provider);   /* free the space of the original */
+    })().catch(e=>{ if(e && e.message === 'cancelled') return; console.warn('compressed upload failed, original kept', e); toast('The compressed copy could not be uploaded. Your original video is kept.'); });
+    /* 3b) details */
+    const detailsFlow = (async()=>{
+      const d = await job.detailsP;
+      if(!d){
+        job.cancelled = true;
+        try{ await docRef.delete(); }catch(e){ console.warn('draft delete', e); }
+        gzDeleteStored(reviewURL, provider);
+        return;
+      }
+      item.title = String(d.title).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); renderPendingUploads();
+      await docRef.update({
+        title: d.title, desc: d.desc, category: d.category, visibility: d.visibility, detailsDone: true,
+        ...((d.kind==='short' && d.boost) ? { reelBoostUntil: Date.now() + 5*60*1000 } : {})
+      });
+      toast((d.kind==='short' ? 'Short' : 'Video') + ' sent for review ⏳ — keep the app or website open until it finishes uploading');
+    })();
+    await Promise.all([finalFlow, detailsFlow]);
+  }catch(err){
+    job.failed = true; job.cancelled = true;
+    if(docRef){ try{ await docRef.delete(); }catch(e){} }
+    console.error('upload failed', err);
+    toast('Upload failed: ' + err.message);
+    item.failed = true; item.status = 'Upload failed: ' + (err && err.message || 'unknown error'); item.job = job;
+    failedUpload = true;
+  }finally{
+    try{ if(unsub) unsub(); }catch(e){}
     if(!failedUpload) pendingUploads = pendingUploads.filter(p=>p.id !== placeholderId);
     renderPendingUploads();
   }
