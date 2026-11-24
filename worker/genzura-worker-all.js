@@ -1349,6 +1349,23 @@ async function b2Handle2(request, env, path) {
       try { const r = await b2call(c, "GET", "", { "max-keys": "1", "list-type": "2" }); o.storageStatus = r.status; if (!r.ok) o.storageReply = (await r.text()).slice(0, 300); }
       catch (e) { o.storageStatus = "unreachable: " + e.message; }
     }
+    if (c.id && c.secret && new URL(request.url).searchParams.get("test") === "1") {
+      /* upload-path self test: start an upload, send a tiny part with a presigned link, check the browser (CORS) permission, then cancel it */
+      const t = {}; o.test = t;
+      const key = "v/ping/selftest-" + Date.now().toString(36) + ".mp4";
+      try {
+        const ri = await b2call(c, "POST", key, { uploads: "" }, null, { "content-type": "video/mp4" });
+        const ti = await ri.text(); const uploadId = b2xml(ti, "UploadId"); t.init = ri.status;
+        if (uploadId) {
+          const url = await b2presign(c, "PUT", key, { partNumber: "1", uploadId }, 600);
+          const rp = await fetch(url, { method: "PUT", body: "hello" }); t.partPut = rp.status;
+          if (!rp.ok) t.partReply = (await rp.text()).slice(0, 300);
+          const ro = await fetch(url, { method: "OPTIONS", headers: { Origin: "https://gupzy.com", "Access-Control-Request-Method": "PUT" } });
+          t.corsPreflight = ro.status; t.corsAllowOrigin = ro.headers.get("access-control-allow-origin"); t.corsAllowMethods = ro.headers.get("access-control-allow-methods");
+          await b2call(c, "DELETE", key, { uploadId });
+        } else t.initReply = ti.slice(0, 300);
+      } catch (e) { t.error = String(e && e.message || e); }
+    }
     return b2J(200, o);
   }
   if (!c.id || !c.secret) return b2J(500, { error: "Video storage is not set up yet" });
