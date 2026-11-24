@@ -1327,8 +1327,21 @@ const b2xml = (s, tag) => { const m = s.match(new RegExp("<" + tag + ">([^<]*)</
 const B2_EXT = /^(mp4|m4v|mov|webm|mkv|avi|3gp|mpg|mpeg|ts|ogv)$/;
 
 async function b2Handle(request, env, path) {
+  try { return await b2Handle2(request, env, path); }
+  catch (e) { console.log("b2 error " + (e && e.stack || e)); return b2J(500, { error: "Video server error: " + ((e && e.message) || e) }); }
+}
+async function b2Handle2(request, env, path) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: B2_H });
   const c = b2cfg(env);
+  /* quick health check you can open in a browser: /b2/ping */
+  if (path === "/b2/ping") {
+    const o = { ok: true, endpoint: c.endpoint, bucket: c.bucket, region: c.region, hasKeyId: !!c.id, hasAppKey: !!c.secret, hasCloudinaryKeys: !!((env.CLD_API_KEY || "").trim() && (env.CLD_API_SECRET || "").trim()) };
+    if (c.id && c.secret) {
+      try { const r = await b2call(c, "GET", "", { "max-keys": "1", "list-type": "2" }); o.storageStatus = r.status; if (!r.ok) o.storageReply = (await r.text()).slice(0, 300); }
+      catch (e) { o.storageStatus = "unreachable: " + e.message; }
+    }
+    return b2J(200, o);
+  }
   if (!c.id || !c.secret) return b2J(500, { error: "Video storage is not set up yet" });
 
   /* ---- playback: GET /v/<key> ---- */
