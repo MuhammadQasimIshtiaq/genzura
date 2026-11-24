@@ -1326,6 +1326,15 @@ async function b2call(c, method, key, query, body, extra) {
 const b2xml = (s, tag) => { const m = s.match(new RegExp("<" + tag + ">([^<]*)</" + tag + ">")); return m ? m[1] : ""; };
 const B2_EXT = /^(mp4|m4v|mov|webm|mkv|avi|3gp|mpg|mpeg|ts|ogv)$/;
 
+async function b2VerifyUser(request, env) {
+  const idToken = (request.headers.get("Authorization") || "").replace(/^Bearer /i, "").trim();
+  if (!idToken) return {};
+  const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + String(env.FIREBASE_API_KEY || FZ_WEB_KEY).trim(),
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken }) });
+  const d = await r.json().catch(() => ({}));
+  const uid = d.users && d.users[0] && d.users[0].localId;
+  return uid ? { uid } : {};
+}
 async function b2Handle(request, env, path) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: B2_H });
   const c = b2cfg(env);
@@ -1347,7 +1356,7 @@ async function b2Handle(request, env, path) {
 
   /* ---- upload: POST /b2/init | /b2/sign | /b2/done (signed-in users only) ---- */
   if (request.method !== "POST") return b2J(405, { error: "POST only" });
-  const u = await verifyUser(request, env);
+  const u = await b2VerifyUser(request, env);
   if (!u.uid) return b2J(401, { error: "Please sign in again" });
   const body = await request.json().catch(() => ({}));
   const own = (key) => typeof key === "string" && key.startsWith("v/" + u.uid + "/") && /^v\/[A-Za-z0-9_-]{6,64}\/[A-Za-z0-9._-]{6,80}$/.test(key);
