@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Gupzy Compress</title>
+<style>
+body{margin:0;background:#0f1016;color:#e8e9f0;font:15px/1.45 system-ui,Arial,sans-serif}
+.w{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:6px 0 4px}.m{color:#8a8fa3;font-size:13px}
+.c{background:#181a24;border:1px solid #262938;border-radius:14px;padding:12px;margin:10px 0}
+input,button{font:inherit;border-radius:10px;border:1px solid #333853;background:#10121a;color:#fff;padding:10px;width:100%;box-sizing:border-box;margin:4px 0}
+button{background:#6c5ce7;border:0;font-weight:700;cursor:pointer}button.g{background:#262938}
+.b{height:8px;border-radius:6px;background:#262938;overflow:hidden;margin-top:6px}.b i{display:block;height:100%;background:#6c5ce7;width:0}
+.t{font-weight:700;word-break:break-word}.ok{color:#2ecc71}.er{color:#ff6b6b}
+</style></head><body><div class="w">
+<h1>Gupzy Compress</h1>
+<div class="m">Keep this page open on your PC. Approved videos are downloaded, compressed, replaced and the original is deleted. About 1 minute of video takes about 1 minute.</div>
+<div id="login" class="c" style="display:none">
+<input id="em" type="email" placeholder="Admin email" autocomplete="username">
+<input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+<button id="go">Sign in</button><button class="g" id="gg">Sign in with Google</button><div id="lerr" class="er"></div></div>
+<div id="app" style="display:none">
+<div class="c"><span id="who" class="m"></span> <button class="g" id="out" style="width:auto;padding:6px 12px;float:right">Sign out</button>
+<div id="sum" class="t" style="margin-top:6px"></div></div>
+<div id="list"></div></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" crossorigin="anonymous"></script>
+<script>
+const ADMIN_UID="zLq96Q4K6iNJoUHDxrE0GwBL1vk1";
+const AT_API_BASE='https://arain-api.muhammadqasimishtiaq0604.workers.dev';
+const CLD_PRESET='arain_unsigned', CLD_CLOUD='rct4qeol';
+const MAX_VIDEO_UPLOAD_BYTES = Infinity;
+firebase.initializeApp({apiKey:"AIzaSyATkLM81knrj_enQUsg1L9XRXt9_jdvL0w",authDomain:"arain-tube-672a1.firebaseapp.com",projectId:"arain-tube-672a1",appId:"1:649325973427:web:8021eab6a361352f7ec5c6"});
+const auth=firebase.auth(), db=firebase.firestore();
+try{ db.settings({experimentalAutoDetectLongPolling:true, merge:true}); }catch(e){}
+let currentUser=null;
+
+function compressVideoFile(file, onProgress, opts){
+  opts = opts || {};
+  return new Promise((resolve, reject)=>{
+    if(typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream){
+      reject(new Error('This browser cannot compress video')); return;
+    }
+    const video = document.createElement('video');
+    video.playsInline = true; video.muted = true;
+    const objUrl = URL.createObjectURL(file);
+    let settled = false, failed = null, recorder = null, rafId = 0, wd = 0;
+    const cleanup = ()=>{ clearInterval(wd); cancelAnimationFrame(rafId); try{ URL.revokeObjectURL(objUrl); }catch(e){} try{ video.pause(); }catch(e){} };
+    const finish = (fn, val)=>{ if(settled) return; settled = true; cleanup(); fn(val); };
+    const fail = err=>{
+      if(settled) return;
+      failed = failed || err || new Error('Compression failed');
+      if(recorder && recorder.state !== 'inactive'){ try{ recorder.stop(); return; }catch(e){} }
+      finish(reject, failed);
+    };
+    video.src = objUrl;
+    video.addEventListener('error', ()=> fail(new Error('Could not read video for compression')));
+
+    video.addEventListener('loadedmetadata', async ()=>{
+      try{
+        let w = video.videoWidth || 1280, h = video.videoHeight || 720;
+        if(opts.w && opts.h){ w = opts.w; h = opts.h; }
+        else{
+          const maxDim = 1280;
+          if(Math.max(w,h) > maxDim){
+            const scale = maxDim / Math.max(w,h);
+            w = Math.round((w*scale)/2)*2; h = Math.round((h*scale)/2)*2;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        let audioTracks = [];
+        try{
+          const capture = video.captureStream ? video.captureStream() : (video.mozCaptureStream ? video.mozCaptureStream() : null);
+          if(capture) audioTracks = capture.getAudioTracks();
+        }catch(e){}
+
+        const canvasStream = canvas.captureStream(opts.fps || 30);
+        const combined = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]);
+
+        const duration = isFinite(video.duration) && video.duration > 0 ? video.duration : 45;
+        let videoBitsPerSecond = opts.videoBps;
+        if(!videoBitsPerSecond){
+          const targetBytes = 80 * 1024 * 1024; /* thoda margin rakha hai 100MB limit se neeche */
+          videoBitsPerSecond = Math.max(600000, Math.floor((targetBytes * 8) / duration));
+        }
+
+        let mimeType = 'video/webm;codecs=vp9,opus';
+        if(!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm;codecs=vp8,opus';
+        if(!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm';
+
+        const rOpts = { mimeType, videoBitsPerSecond };
+        if(opts.audioBps) rOpts.audioBitsPerSecond = opts.audioBps;
+        recorder = new MediaRecorder(combined, rOpts);
+        const chunks = [];
+        recorder.ondataavailable = e=>{ if(e.data && e.data.size>0) chunks.push(e.data); };
+        recorder.onstop = ()=>{
+          if(failed) finish(reject, failed);
+          else finish(resolve, new Blob(chunks, { type:'video/webm' }));
+        };
+        recorder.onerror = e=> fail(e.error || new Error('Compression failed'));
+
+        function drawFrame(){
+          if(settled || video.paused || video.ended) return;
+          ctx.drawImage(video, 0, 0, w, h);
+          if(onProgress && duration) onProgress(Math.min(99, Math.round((video.currentTime/duration)*100)));
+          rafId = requestAnimationFrame(drawFrame);
+        }
+        video.addEventListener('playing', ()=>{ cancelAnimationFrame(rafId); drawFrame(); });
+        video.addEventListener('ended', ()=>{ cancelAnimationFrame(rafId); if(recorder && recorder.state !== 'inactive') recorder.stop(); });
+
+        /* watchdog: if the video gets paused (app switched away etc.) resume it; if it makes no progress for 20 s give up (caller falls back to the original file) */
+        let lastT = -1, stall = 0;
+        wd = setInterval(()=>{
+          if(settled || video.ended) return;
+          if(video.paused) video.play().catch(()=>{});
+          if(Math.abs(video.currentTime - lastT) < 0.01){ if(++stall >= 20) fail(new Error('Compression stalled')); }
+          else{ stall = 0; lastT = video.currentTime; }
+        }, 1000);
+
+        await video.play();
+        recorder.start();
+      }catch(err){ fail(err); }
+    });
+  });
+}
+
+/* ================================================================
+   SMART VIDEO COMPRESSION — saves Cloudinary storage (GB)
+   Used for: normal uploads, reels, stories, posts and CHAT videos.
+   - shrinks resolution (never above what the player shows anyway) and re-encodes at a low bitrate (VP9 webm)
+   - skips videos that are already small (re-encoding would only waste time/quality)
+   - keeps the ORIGINAL if compressing did not make it clearly smaller, or if compression is not possible
+   (real-time re-encode in the browser: 1 min of video ~ 1 min of compressing)
+================================================================ */
+/* VC-BEGIN */
+function vcProfiles(){
+  return {
+    /* normal videos / reels */
+    upload:{ longPortrait:1280, longLandscape:960, fps:24, bpp:0.055, minBps:400000, maxBps:1600000, audioBps:64000, maxCompressSec:7200 },
+    /* stories + posts (short clips) */
+    short: { longPortrait:1280, longLandscape:960, fps:24, bpp:0.050, minBps:350000, maxBps:1200000, audioBps:48000, maxCompressSec:180 },
+    /* long videos: 720p-class, aims at roughly 150 MB per 10 minutes at most, slow (real time) so only up to 2 hours */
+    long:  { longPortrait:1280, longLandscape:1280, fps:24, bpp:0.06, minBps:350000, maxBps:1500000, audioBps:64000, maxCompressSec:14400 },
+    /* chat videos: smallest */
+    chat:  { longPortrait:960,  longLandscape:720, fps:24, bpp:0.050, minBps:250000, maxBps:900000,  audioBps:40000, maxCompressSec:600 }
+  };
+}
+function vcTarget(info, prof){
+  let w = info.w || 1280, h = info.h || 720;
+  const maxLong = (h >= w) ? prof.longPortrait : prof.longLandscape;
+  const sc = Math.min(1, maxLong / Math.max(w, h));
+  w = Math.max(2, Math.round(w * sc / 2) * 2); h = Math.max(2, Math.round(h * sc / 2) * 2);
+  const bps = Math.round(Math.min(prof.maxBps, Math.max(prof.minBps, w * h * prof.fps * prof.bpp)));
+  return { w, h, bps, maxLong };
+}
+async function smartCompressVideo(file, kind, onProgress){
+  const prof = vcProfiles()[kind] || vcProfiles().upload;
+  const out = { file, ext:'mp4', compressed:false };
+  if(kind==='short' && file.size <= 20*1048576) return out;   /* small clip: upload the original - re-encoding on the phone made story videos choppy and slow */
+  const must = (kind === 'upload' && file.size > MAX_VIDEO_UPLOAD_BYTES);   /* over the upload limit: compression is required */
+  const supported = (typeof MediaRecorder !== 'undefined') && !!HTMLCanvasElement.prototype.captureStream;
+  if(!supported){ if(must) throw new Error('This browser cannot compress video'); return out; }
+  const info = await vcProbe(file);
+  if(!info || !isFinite(info.duration) || info.duration <= 0 || !info.w || !info.h){ if(must) throw new Error('Could not read video for compression'); return out; }
+  const t = vcTarget(info, prof);
+  if(kind === 'long'){ t.bps = Math.round(Math.min(prof.maxBps, Math.max(prof.minBps, 150 * 1048576 * 8 / info.duration))); }   /* aim at about 150 MB when the video is short enough */
+  if(!must){
+    if(info.duration > prof.maxCompressSec) return out;                           /* too long to re-encode in real time */
+    const curBps = file.size * 8 / info.duration;
+    if(curBps <= t.bps * 1.15 && Math.max(info.w, info.h) <= t.maxLong * 1.1) return out;   /* already small */
+  }
+  try{
+    const blob = await compressVideoFile(file, onProgress, { w:t.w, h:t.h, fps:prof.fps, videoBps:t.bps, audioBps:prof.audioBps });
+    if(blob && blob.size > 0 && (must || blob.size < file.size * 0.9)) return { file:blob, ext:'webm', compressed:true };
+    return out;                                                                    /* not clearly smaller: keep the original */
+  }catch(e){
+    console.warn('video compression skipped:', e && e.message);
+    if(must) throw e;
+    return out;
+  }
+}
+/* VC-END */
+function vcProbe(file){
+  return new Promise(res=>{
+    const v = document.createElement('video');
+    v.preload = 'metadata'; v.muted = true; v.playsInline = true;
+    const u = URL.createObjectURL(file);
+    let done = false;
+    const fin = r=>{ if(done) return; done = true; clearTimeout(tm); try{ URL.revokeObjectURL(u); }catch(e){} res(r); };
+    const tm = setTimeout(()=>fin(null), 8000);
+    v.onloadedmetadata = ()=> fin({ duration:v.duration, w:v.videoWidth, h:v.videoHeight });
+    v.onerror = ()=> fin(null);
+    v.src = u;
+  });
+}
+
+async function uploadToB2(file, onPct, extHint, preInit, ctl){
+  const call = async (path, body)=>{
+    let last = null;
+    for(let a=1; a<=6; a++){
+      try{
+        const tok = await currentUser.getIdToken(true);
+        const r = await fetch(AT_API_BASE.replace(/\/+$/,'') + path, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify(body) });
+        const d = await r.json().catch(()=>({}));
+        if(r.ok) return d;
+        last = new Error(d.error || ('Upload error ' + r.status));
+        if(r.status >= 400 && r.status < 500 && r.status !== 429) throw last;   /* real refusal: do not retry */
+      }catch(e){ last = e; if(e === last && /refus|sign in|too large|Empty|bad request|not set up/i.test(e.message||'')) throw e; }
+      await new Promise(r=>setTimeout(r, 2000*a));
+    }
+    throw new Error((last && last.message === 'Failed to fetch') ? 'Could not reach the Gupzy server (video upload). Check your internet and that the worker is updated.' : (last && last.message) || 'Upload failed');
+  };
+  let ext = (extHint || (file.name||'').split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const init = (preInit && preInit.size === file.size) ? preInit.init : await call('/b2/init', { size:file.size, ext });
+  const total = Math.ceil(file.size / init.partSize);
+  let doneBytes = 0;
+  for(let n=1; n<=total; n++){
+    if(ctl && ctl.cancelled){ try{ await call('/b2/delete', { key:init.key }); }catch(e){} throw new Error('cancelled'); }
+    const start = (n-1)*init.partSize, blob = file.slice(start, Math.min(file.size, start + init.partSize));
+    let ok = false, lastErr = null;
+    for(let attempt=1; attempt<=5 && !ok; attempt++){
+      try{
+        const tok = await currentUser.getIdToken();
+        const url = AT_API_BASE.replace(/\/+$/,'') + '/b2/part?key=' + encodeURIComponent(init.key) + '&uploadId=' + encodeURIComponent(init.uploadId) + '&n=' + n;
+        await new Promise((res, rej)=>{
+          const x = new XMLHttpRequest();
+          x.open('POST', url);
+          x.setRequestHeader('Authorization', 'Bearer ' + tok);
+          x.timeout = 20*60*1000;
+          x.upload.onprogress = e=>{ if(onPct) onPct(Math.min(99, Math.floor((doneBytes + e.loaded) / file.size * 100))); };
+          x.onload = ()=>{
+            if(x.status>=200 && x.status<300) return res();
+            let m = 'Upload error ' + x.status; try{ m = JSON.parse(x.responseText).error || m; }catch(e){}
+            rej(new Error(m));
+          };
+          x.onerror = ()=> rej(new Error('Network error during upload'));
+          x.ontimeout = ()=> rej(new Error('Upload timed out'));
+          x.send(blob);
+        });
+        ok = true;
+      }catch(e){ lastErr = e; await new Promise(r=>setTimeout(r, 1500*attempt)); }
+    }
+    if(!ok) throw lastErr || new Error('Upload failed');
+    doneBytes += blob.size;
+    if(onPct) onPct(Math.min(99, Math.floor(doneBytes / file.size * 100)));
+  }
+  const fin = await call('/b2/done', { key:init.key, uploadId:init.uploadId });
+  if(!fin.url) throw new Error('Upload could not be finished');
+  return fin.url;
+}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items={}, state={}, busy=false, unsub=null, wl=null;
+function pending(){ return Object.values(items).filter(d=>d.status!=='pending'&&d.status!=='rejected'&&d.status!=='suspended'&&!(state[d.id]&&state[d.id].done)); }
+function render(){
+  const all=Object.values(items), ready=pending();
+  const waitRev=all.filter(d=>d.status==='pending').length;
+  $('sum').textContent=ready.length+' to compress'+(waitRev?(' · '+waitRev+' still waiting for your review'):'');
+  $('list').innerHTML=all.map(d=>{
+    const s=state[d.id]||{}; let txt='Waiting', cls='';
+    if(d.status==='pending') txt='Waiting for your approval';
+    else if(d.status==='rejected'||d.status==='suspended') txt='Rejected';
+    else if(s.err){ txt='Failed: '+s.err; cls='er'; }
+    else if(s.msg) txt=s.msg;
+    return '<div class="c"><div class="t">'+esc(d.title||'Untitled')+' <span class="m">('+esc(d.kind||'')+', '+esc(d.channelName||'')+')</span></div><div class="m '+cls+'">'+esc(txt)+'</div>'+(s.pct!=null?'<div class="b"><i style="width:'+s.pct+'%"></i></div>':'')+(s.err?'<button data-r="'+d.id+'" class="g">Try again</button>':'')+'</div>';
+  }).join('')||'<div class="m">Nothing to compress right now.</div>';
+}
+$('list').onclick=e=>{ const id=e.target.getAttribute&&e.target.getAttribute('data-r'); if(id){ delete state[id]; render(); pump(); } };
+function setS(id,o){ state[id]=Object.assign(state[id]||{},o); render(); }
+async function worker(path,body){
+  const tok=await currentUser.getIdToken();
+  const r=await fetch(AT_API_BASE+path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify(body)});
+  return r.json().catch(()=>null);
+}
+async function download(url,id){
+  const r=await fetch(url); if(!r.ok) throw new Error('Could not download the original ('+r.status+')');
+  const total=+r.headers.get('content-length')||0, rd=r.body.getReader(), ch=[]; let got=0;
+  for(;;){ const x=await rd.read(); if(x.done) break; ch.push(x.value); got+=x.value.length; if(total) setS(id,{msg:'Downloading original '+Math.round(got/total*100)+'%',pct:Math.round(got/total*100)}); }
+  return new File(ch,'orig.mp4',{type:r.headers.get('content-type')||'video/mp4'});
+}
+function cldUpload(file,publicId,onPct){
+  return new Promise((res,rej)=>{
+    const fd=new FormData(); fd.append('file',file); fd.append('upload_preset',CLD_PRESET); fd.append('public_id',publicId);
+    const x=new XMLHttpRequest(); x.open('POST','https://api.cloudinary.com/v1_1/'+CLD_CLOUD+'/video/upload');
+    x.upload.onprogress=e=>{ if(e.lengthComputable) onPct(Math.round(e.loaded/e.total*100)); };
+    x.onload=()=>{ try{ const j=JSON.parse(x.responseText); if(x.status<300&&j.secure_url) return res(j.secure_url); rej(new Error((j.error&&j.error.message)||'Upload error '+x.status)); }catch(e){ rej(new Error('Upload error')); } };
+    x.onerror=()=>rej(new Error('Network error')); x.send(fd);
+  });
+}
+async function processOne(d){
+  const id=d.id, isB2=d.provider==='b2', orig=d.videoURL;
+  const file=await download(orig,id);
+  setS(id,{msg:'Compressing 0%',pct:0});
+  const pr=await smartCompressVideo(file, d.kind==='long'?'long':'upload', p=>setS(id,{msg:'Compressing '+Math.round(p)+'%',pct:Math.round(p)}));
+  if(!pr.compressed){ await db.collection('videos').doc(id).update({reviewCopy:false}); setS(id,{msg:'Already small, kept as it is',done:true,pct:null}); return; }
+  setS(id,{msg:'Uploading compressed copy 0%',pct:0});
+  const sp=p=>setS(id,{msg:'Uploading compressed copy '+p+'%',pct:p});
+  let url, upd;
+  if(isB2){ url=await uploadToB2(pr.file,sp,'webm'); upd={videoURL:url,reviewCopy:false}; }
+  else{ url=await cldUpload(pr.file,'video_'+d.channelId+'_'+Date.now()+'c',sp); upd={videoURL:url,reviewCopy:false}; if(url.includes('/video/upload/')) upd.thumbURL=url.replace('/video/upload/','/video/upload/so_1,f_jpg,q_auto,w_540/').replace(/\.[a-z0-9]+(\?.*)?$/i,'.jpg'); }
+  await db.collection('videos').doc(id).update(upd);
+  if(isB2){ const m=String(orig).match(/\/v\/(.+)$/); if(m) await worker('/b2/delete',{key:'v/'+m[1]}); }
+  else await worker('/cld/delete',{url:orig});
+  setS(id,{msg:'Done. '+Math.round(file.size/1048576)+' MB → '+Math.round(pr.file.size/1048576)+' MB, original deleted',done:true,pct:null});
+}
+async function pump(){
+  if(busy) return; const d=pending().find(x=>!(state[x.id]&&state[x.id].err)); if(!d) return;
+  busy=true; try{ if(navigator.wakeLock) wl=await navigator.wakeLock.request('screen'); }catch(e){}
+  try{ await processOne(d); }catch(e){ console.warn(e); setS(d.id,{err:(e&&e.message)||'error',pct:null}); }
+  try{ if(wl) wl.release(); }catch(e){}
+  busy=false; pump();
+}
+window.addEventListener('beforeunload',e=>{ if(busy){ e.preventDefault(); e.returnValue=''; } });
+function start(){
+  if(unsub) unsub();
+  unsub=db.collection('videos').where('reviewCopy','==',true).onSnapshot(sn=>{
+    items={}; sn.forEach(x=>{ items[x.id]=Object.assign({id:x.id},x.data()); });
+    render(); pump();
+  },e=>{ $('sum').textContent='Could not read videos: '+e.message; });
+}
+auth.onAuthStateChanged(u=>{
+  currentUser=u;
+  if(u&&u.uid===ADMIN_UID){ $('login').style.display='none'; $('app').style.display='block'; $('who').textContent=u.email||'Admin'; start(); }
+  else{ $('app').style.display='none'; $('login').style.display='block'; if(u){ $('lerr').textContent='This account is not the admin.'; auth.signOut(); } }
+});
+$('go').onclick=()=>{ $('lerr').textContent=''; auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(e=>$('lerr').textContent=e.message); };
+$('gg').onclick=()=>{ $('lerr').textContent=''; auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$('lerr').textContent=e.message); };
+$('out').onclick=()=>auth.signOut();
+</script></body></html>

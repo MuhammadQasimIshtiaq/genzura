@@ -5353,15 +5353,14 @@ async function runBackgroundUpload(job){
     let pre = null;
     if(isLong){ setSt('Starting upload…'); pre = await b2Precheck(job.file); }
     /* compress in the background from the first second */
-    let wl = null; try{ if(navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); }catch(e){}
-    let cpct = 0, reviewDone = false;
-    const compP = smartCompressVideo(job.file, isLong ? 'long' : 'upload', pct=>{ cpct = pct; if(reviewDone) setSt(`Uploading ${Math.round(pct*0.6)}%`); })
-      .catch(e=>{ console.warn('compress skipped', e); return { file:job.file, compressed:false, ext:origExt }; })
-      .finally(()=>{ try{ if(wl) wl.release(); }catch(e){} });
+    /* compressing is done later by the admin's Compress page; here only the original goes up */
+    let reviewDone = false;
+    const needAdmin = job.file.size > (isLong ? 100 : 30) * 1048576;
+    const compP = Promise.resolve({ file:job.file, compressed:false, ext:origExt });
     /* 1) the original goes up first = the copy the admin reviews */
     let reviewURL = '', thumbURL = null; const provider = isLong ? 'b2' : 'cloudinary';
     if(isLong){
-      reviewURL = await uploadToB2(job.file, pct=>setSt(`Uploading ${Math.round(pct*0.3)}%`), origExt, pre, job);
+      reviewURL = await uploadToB2(job.file, pct=>setSt(`Uploading ${Math.round(pct)}%`), origExt, pre, job);
       try{ const tb = await makeVideoThumb(job.file); if(tb) thumbURL = await uploadToCloudinary(tb, 'image', null, `thumb_${uid}_${ts}.jpg`); }catch(e){ console.warn('thumb', e); }
     }else{
       reviewURL = await uploadToCloudinary(job.file, 'video', null, `video_${uid}_${ts}.${origExt}`);
@@ -5372,7 +5371,7 @@ async function runBackgroundUpload(job){
     /* 2) the admin sees it now */
     docRef = await db.collection('videos').add({
       title: 'New ' + (job.kind==='short' ? 'short' : 'video'), desc: '', category: (currentChannel && currentChannel.category) || '', visibility: 'Public', kind: job.kind,
-      thumbURL, videoURL: reviewURL, provider, reviewCopy: true,
+      thumbURL, videoURL: reviewURL, provider, reviewCopy: needAdmin,
       channelId: uid, channelName: currentChannel.name, channelLogo: currentChannel.logoURL || null,
       views: 0, dur: job.dur || 0, status: 'pending', detailsDone: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -5386,12 +5385,12 @@ async function runBackgroundUpload(job){
         toast('Your ' + (isLong ? 'video' : 'short') + ' was rejected. Upload stopped.');
       }
     }, ()=>{});
-    setSt(cpct >= 99 ? 'Uploading 60%' : `Uploading ${Math.round(cpct*0.6)}%`);
+    setSt('Uploading 100%');
     /* 3a) compressed copy replaces the review copy */
     const finalFlow = (async()=>{
       const pr = await compP;
       if(job.cancelled) return;
-      if(!pr.compressed){ await docRef.update({ reviewCopy:false }); return; }   /* nothing to replace: the original IS the video */
+      if(!pr.compressed) return;   /* nothing to replace: the original IS the video */
       setSt('Uploading 60%');
       let finalURL = '';
       if(isLong) finalURL = await uploadToB2(pr.file, pct=>setSt(`Uploading ${60+Math.round(pct*0.4)}%`), 'webm', null, job);

@@ -1401,7 +1401,7 @@ async function b2Handle2(request, env, path) {
     return b2J(200, { ok: true });
   }
   const body = await request.json().catch(() => ({}));
-  const own = (key) => typeof key === "string" && key.startsWith("v/" + u.uid + "/") && /^v\/[A-Za-z0-9_-]{6,64}\/[A-Za-z0-9._-]{6,80}$/.test(key);
+  const own = (key) => typeof key === "string" && (u.uid === FZ_ADMIN_UID || key.startsWith("v/" + u.uid + "/")) && /^v\/[A-Za-z0-9_-]{6,64}\/[A-Za-z0-9._-]{6,80}$/.test(key);
 
   if (path === "/b2/init") {
     const size = +body.size || 0;
@@ -1457,7 +1457,7 @@ async function b2Handle2(request, env, path) {
     const m = String(body.url || "").match(/^https:\/\/res\.cloudinary\.com\/([^/]+)\/video\/upload\/(?:[^/]*\/)*?(?:v\d+\/)?([^/]+?)(?:\.[A-Za-z0-9]{2,5})?(?:\?.*)?$/);
     if (!m || m[1] !== cloud) return b2J(400, { error: "bad url" });
     const publicId = decodeURIComponent(m[2]);
-    if (publicId.indexOf("_" + u.uid + "_") < 0) return b2J(403, { error: "not your video" });
+    if (u.uid !== FZ_ADMIN_UID && publicId.indexOf("_" + u.uid + "_") < 0) return b2J(403, { error: "not your video" });
     const ts = String(Math.floor(Date.now() / 1000));
     const sig = b2hex(await crypto.subtle.digest("SHA-1", b2enc.encode("public_id=" + publicId + "&timestamp=" + ts + sec)));
     const fd = new URLSearchParams({ public_id: publicId, timestamp: ts, api_key: key, signature: sig });

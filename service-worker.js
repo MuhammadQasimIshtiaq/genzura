@@ -6,7 +6,7 @@
    - Page (index.html): network-first, but if the network is slow (4 sec) the cached copy is shown right away.
    - Static files like icons/manifest: cache-first + refresh in the background (instant load). */
 
-const CACHE_NAME = 'gupzy-shell-v218';
+const CACHE_NAME = 'gupzy-shell-v219';
 const APP_SHELL = [
   './',
   './icon-192.png',
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;   /* videos, Firebase, ads, CDN: browser handles directly */
   if (url.pathname.endsWith('.apk')) return;          /* big APK download: never cache */
   if (url.pathname.startsWith('/__/')) return;         /* Firebase login handler: never cache */
-  if (url.pathname.startsWith('/studio') || url.pathname.startsWith('/gupchats')) return;     /* Gupzy Studio is a separate app: never serve the main app's cached page for it */
+  if (url.pathname.startsWith('/studio') || url.pathname.startsWith('/gupchats') || url.pathname.startsWith('/compress')) return;     /* Gupzy Studio is a separate app: never serve the main app's cached page for it */
   if (req.headers.has('range')) return;              /* video streaming/seeking */
 
   const isPage = req.mode === 'navigate' || req.destination === 'document';
