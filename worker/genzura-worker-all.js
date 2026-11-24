@@ -1388,6 +1388,18 @@ async function b2Handle2(request, env, path) {
   if (request.method !== "POST") return b2J(405, { error: "POST only" });
   const u = await b2VerifyUser(request, env);
   if (!u.uid) return b2J(401, { error: "Please sign in again" });
+  if (path === "/b2/part") {
+    /* the phone sends each 16 MB piece here and the worker passes it to Backblaze (so the browser never talks to Backblaze: no CORS needed) */
+    const q = new URL(request.url).searchParams, pk = q.get("key") || "", pid = q.get("uploadId") || "", pn = +q.get("n") | 0;
+    if (!pk.startsWith("v/" + u.uid + "/") || !/^v\/[A-Za-z0-9_-]{6,64}\/[A-Za-z0-9._-]{6,80}$/.test(pk) || !pid || pn < 1 || pn > 10000) return b2J(400, { error: "bad request" });
+    const buf = await request.arrayBuffer();
+    if (!buf.byteLength) return b2J(400, { error: "Empty part" });
+    if (buf.byteLength > 90 * 1024 * 1024) return b2J(413, { error: "Part is too large" });
+    const url = await b2presign(c, "PUT", pk, { partNumber: String(pn), uploadId: pid }, 900);
+    const r = await fetch(url, { method: "PUT", body: buf });
+    if (!r.ok) { const t = (await r.text()).slice(0, 200); console.log("b2 part failed " + r.status + " " + t); return b2J(502, { error: "Video storage refused a part (" + r.status + ")" }); }
+    return b2J(200, { ok: true });
+  }
   const body = await request.json().catch(() => ({}));
   const own = (key) => typeof key === "string" && key.startsWith("v/" + u.uid + "/") && /^v\/[A-Za-z0-9_-]{6,64}\/[A-Za-z0-9._-]{6,80}$/.test(key);
 

@@ -5168,13 +5168,19 @@ async function uploadToB2(file, onPct, extHint, preInit, ctl){
     let ok = false, lastErr = null;
     for(let attempt=1; attempt<=5 && !ok; attempt++){
       try{
-        const { url } = await call('/b2/sign', { key:init.key, uploadId:init.uploadId, partNumber:n });
+        const tok = await currentUser.getIdToken();
+        const url = AT_API_BASE.replace(/\/+$/,'') + '/b2/part?key=' + encodeURIComponent(init.key) + '&uploadId=' + encodeURIComponent(init.uploadId) + '&n=' + n;
         await new Promise((res, rej)=>{
           const x = new XMLHttpRequest();
-          x.open('PUT', url);
+          x.open('POST', url);
+          x.setRequestHeader('Authorization', 'Bearer ' + tok);
           x.timeout = 20*60*1000;
           x.upload.onprogress = e=>{ if(onPct) onPct(Math.min(99, Math.floor((doneBytes + e.loaded) / file.size * 100))); };
-          x.onload = ()=> (x.status>=200 && x.status<300) ? res() : rej(new Error('Storage error ' + x.status));
+          x.onload = ()=>{
+            if(x.status>=200 && x.status<300) return res();
+            let m = 'Upload error ' + x.status; try{ m = JSON.parse(x.responseText).error || m; }catch(e){}
+            rej(new Error(m));
+          };
           x.onerror = ()=> rej(new Error('Network error during upload'));
           x.ontimeout = ()=> rej(new Error('Upload timed out'));
           x.send(blob);
