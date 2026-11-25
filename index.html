@@ -541,6 +541,7 @@
   @media (hover:hover) and (pointer:fine){ .pl-close{display:flex !important;} }
   .pl-video-wrap.pl-fs{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;max-height:none !important;aspect-ratio:auto !important;margin:0 !important;z-index:99999;background:#000;}
   .pl-video-wrap.pl-fs.rot{inset:auto !important;top:0 !important;left:100% !important;width:100vh !important;height:100vw !important;transform-origin:top left;transform:rotate(90deg);}
+  #reportSheetBackdrop{z-index:200;}
   .rl-shelf{margin:6px 0 14px;}
   .rl-h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;padding:10px 0 10px;}
   .rl-hi{width:28px;height:28px;border-radius:8px;background:#ff2d55;display:flex;align-items:center;justify-content:center;}
@@ -5500,10 +5501,17 @@ playerVideo.addEventListener('error', ()=>{
 let __plWaitT = null;
 playerVideo.addEventListener('waiting', ()=>{ clearTimeout(__plWaitT); __plWaitT = setTimeout(()=>{ if(playerScreen.classList.contains('show') && playerVideo.readyState < 3) toast('Still loading… big videos can take a little while'); }, 10000); });
 playerVideo.addEventListener('playing', ()=> clearTimeout(__plWaitT));
+let plSaved = false;
 function plRenderSave(){
-  const b = document.getElementById('plSaveBtn'); if(!b || !currentPlayerItem) return;
-  const on = (typeof savedSet !== 'undefined') && !!savedSet['v_' + currentPlayerItem.id];
-  b.classList.toggle('saved', on); b.querySelector('span').textContent = on ? 'Saved' : 'Save';
+  const b = document.getElementById('plSaveBtn'); if(!b) return;
+  b.classList.toggle('saved', plSaved); b.querySelector('span').textContent = plSaved ? 'Saved' : 'Save';
+}
+function plLoadSaved(item){
+  plSaved = false; plRenderSave();
+  if(!currentUser || !item) return;
+  db.collection('saves').doc(currentUser.uid + '_v_' + item.id).get().then(d=>{
+    if(currentPlayerItem && currentPlayerItem.id === item.id){ plSaved = d.exists; plRenderSave(); }
+  }).catch(()=>{});
 }
 /* a Short never plays in the long-video player: it opens in the Reels tab, like a normal reel */
 function gzOpenAsReel(item){
@@ -5539,9 +5547,15 @@ function openPlayer(item){
   playerVideo.load();
   playerScreen.classList.add('show');
   gzPlayNow();
-  plRenderSave();
+  plLoadSaved(item);
   const joinBtn = document.getElementById('plJoinBtn');
-  joinBtn.onclick = ()=> { if(!requireAuth()) return; toggleSubscribe(item.channelId, item.channelName, item.channelLogo, joinBtn); };
+  joinBtn.classList.remove('joined'); joinBtn.textContent = 'Follow';
+  if(currentUser && item.channelId){
+    db.collection('subscriptions').doc(currentUser.uid + '_' + item.channelId).get().then(d=>{
+      if(d.exists && currentPlayerItem && currentPlayerItem.id === item.id){ joinBtn.classList.add('joined'); joinBtn.textContent = 'Following'; }
+    }).catch(()=>{});
+  }
+  joinBtn.onclick = (ev)=> { if(ev){ ev.stopPropagation(); ev.preventDefault(); } if(!requireAuth()) return; toggleSubscribe(item.channelId, item.channelName, item.channelLogo, joinBtn); };
   registerView(item.id);
 
   document.getElementById('plLikeCount').textContent = item.likesCount || 0;
@@ -5560,7 +5574,8 @@ function openPlayer(item){
 
   renderRelatedVideos(item);
 }
-document.getElementById('plChRowClickable').addEventListener('click', ()=>{
+document.getElementById('plChRowClickable').addEventListener('click', (e)=>{
+  if(e.target.closest('#plJoinBtn')) return;   /* Follow / Unfollow must not open the profile */
   if(currentPlayerItem) openChannelScreen(currentPlayerItem.channelId, currentPlayerItem.channelName, currentPlayerItem.channelLogo);
 });
 
@@ -5859,13 +5874,13 @@ document.getElementById('plLikeBtn').addEventListener('click', ()=>{
 /* ---- SAVE (videos are saved with id v_<videoId>) ---- */
 document.getElementById('plSaveBtn').addEventListener('click', async ()=>{
   if(!currentPlayerItem || !requireAuth()) return;
-  const id = 'v_' + currentPlayerItem.id, was = !!savedSet[id];
-  savedSet[id] = was ? 0 : 1; plRenderSave(); toast(was ? 'Removed from saved' : 'Video saved');
+  const id = 'v_' + currentPlayerItem.id, was = plSaved;
+  plSaved = !was; plRenderSave(); toast(was ? 'Removed from saved' : 'Video saved');
   const ref = db.collection('saves').doc(currentUser.uid + '_' + id);
   try{
     if(was) await ref.delete(); else await ref.set({ uid:currentUser.uid, postId:id, createdAt:firebase.firestore.FieldValue.serverTimestamp() });
     document.dispatchEvent(new Event('ig:saved'));
-  }catch(e){ savedSet[id] = was ? 1 : 0; plRenderSave(); toast('Save failed: ' + e.message); }
+  }catch(e){ plSaved = was; plRenderSave(); toast('Save failed: ' + e.message); }
 });
 
 /* ---- SHARE ---- */
