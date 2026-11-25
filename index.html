@@ -5804,12 +5804,15 @@ document.getElementById('playerCloseBtn').addEventListener('click', ()=>{
   /* full screen: the real one when the phone allows it, otherwise our own (turned sideways when the phone is upright) */
   const fsExit = ()=>{
     wrap.classList.remove('pl-fs','rot');
+    try{ if(window.AndroidUi && AndroidUi.setFullscreen) AndroidUi.setFullscreen(false); }catch(err){}
     try{ if(window.AndroidUi && AndroidUi.setBars) AndroidUi.setBars(document.body.classList.contains('gz-on-reels')); }catch(err){}
     try{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(err){}
     try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(err){}
   };
   const fsFake = ()=>{
     wrap.classList.add('pl-fs');
+    /* Android app: real landscape + hidden system bars (the app does the turning) */
+    try{ if(window.AndroidUi && AndroidUi.setFullscreen){ AndroidUi.setFullscreen(true); return; } }catch(err){}
     try{ if(window.AndroidUi && AndroidUi.setBars) AndroidUi.setBars(true); }catch(err){}
     let locked = false;
     try{ const pr = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(pr && pr.then) pr.then(()=>{ locked = true; }).catch(()=>{}); }catch(err){}
