@@ -537,6 +537,8 @@
   .pl-close{position:absolute;top:12px;left:12px;z-index:3;width:30px;height:30px;background:rgba(0,0,0,.5);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;}
   .pl-close svg{width:18px;height:18px;stroke:#fff;}
   #playerScreen .video-watermark{top:10px;bottom:auto;right:10px;}
+  .pl-close{display:none !important;}
+  @media (hover:hover) and (pointer:fine){ .pl-close{display:flex !important;} }
   .pl-video-wrap.pl-fs{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;max-height:none !important;aspect-ratio:auto !important;margin:0 !important;z-index:99999;background:#000;}
   .pl-video-wrap.pl-fs.rot{inset:auto !important;top:0 !important;left:100% !important;width:100vh !important;height:100vw !important;transform-origin:top left;transform:rotate(90deg);}
   .pl-spin{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border:4px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:plSp .8s linear infinite;display:none;z-index:2;pointer-events:none;}
@@ -1063,6 +1065,8 @@ button.pro-pop{animation:proPop .4s ease}
 .pro-rip::after{content:"";position:absolute;top:0;left:0;width:35%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);transform:translateX(-120%) skewX(-20deg);pointer-events:none}
 .pro-rip:not(:disabled):hover::after{animation:proShine .8s ease}
 @media (prefers-reduced-motion:reduce){button.pro-spin svg,button.pro-ring,button.pro-pop{animation:none!important}.pro-ripple,.pro-rip::after{display:none}}
+/* no purple rings / waves when a button is tapped */
+button.pro-ring{animation:none!important}.pro-ripple,.pro-rip::after{display:none!important}
 
 /* ===== PRO SPLASH V2 ===== */
 @keyframes spSpinIn{0%{opacity:0;transform:rotate(-300deg) scale(.2)}55%{opacity:1;transform:rotate(18deg) scale(1.12)}80%{transform:rotate(-6deg) scale(.97)}100%{opacity:1;transform:rotate(0) scale(1)}}
@@ -5741,11 +5745,13 @@ document.getElementById('playerCloseBtn').addEventListener('click', ()=>{
   /* full screen: the real one when the phone allows it, otherwise our own (turned sideways when the phone is upright) */
   const fsExit = ()=>{
     wrap.classList.remove('pl-fs','rot');
+    try{ if(window.AndroidUi && AndroidUi.setBars) AndroidUi.setBars(document.body.classList.contains('gz-on-reels')); }catch(err){}
     try{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(err){}
     try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(err){}
   };
   const fsFake = ()=>{
     wrap.classList.add('pl-fs');
+    try{ if(window.AndroidUi && AndroidUi.setBars) AndroidUi.setBars(true); }catch(err){}
     let locked = false;
     try{ const pr = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if(pr && pr.then) pr.then(()=>{ locked = true; }).catch(()=>{}); }catch(err){}
     setTimeout(()=>{ if(wrap.classList.contains('pl-fs') && !locked && window.innerHeight > window.innerWidth) wrap.classList.add('rot'); }, 150);
@@ -14736,6 +14742,16 @@ body.gz-on-reels, html.gz-on-reels{background:#000 !important;}
       if(act && act.id!=='longView'){ var hb=document.querySelector('.nav-btn[data-view="longView"]'); if(hb){ hb.click(); return true; } }
     }catch(e){}
     return false;
+  };
+})();
+</script>
+<script id="gzFsBack">
+/* Back first leaves our own full screen, then closes the video, then goes Home */
+(function(){
+  var ob=window.__gzBack;
+  window.__gzBack=function(){
+    try{ var w=document.querySelector('.pl-video-wrap'); if(w && w.classList.contains('pl-fs') && window.__plFsExit){ window.__plFsExit(); return true; } }catch(e){}
+    return ob?ob.apply(this,arguments):false;
   };
 })();
 </script>
