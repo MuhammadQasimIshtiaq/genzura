@@ -541,6 +541,16 @@
   @media (hover:hover) and (pointer:fine){ .pl-close{display:flex !important;} }
   .pl-video-wrap.pl-fs{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;max-height:none !important;aspect-ratio:auto !important;margin:0 !important;z-index:99999;background:#000;}
   .pl-video-wrap.pl-fs.rot{inset:auto !important;top:0 !important;left:100% !important;width:100vh !important;height:100vw !important;transform-origin:top left;transform:rotate(90deg);}
+  .rl-shelf{margin:6px 0 14px;}
+  .rl-h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;padding:10px 0 10px;}
+  .rl-hi{width:28px;height:28px;border-radius:8px;background:#ff2d55;display:flex;align-items:center;justify-content:center;}
+  .rl-row{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;}
+  .rl-row::-webkit-scrollbar{display:none;}
+  .rl-sc{position:relative;flex:0 0 150px;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#222;cursor:pointer;}
+  .rl-sc img{width:100%;height:100%;object-fit:cover;display:block;}
+  .rl-sg{position:absolute;left:0;right:0;bottom:0;padding:26px 8px 8px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;}
+  .rl-st{font-size:13px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .rl-sv{font-size:11.5px;opacity:.85;margin-top:3px;}
   .pl-spin{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border:4px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:plSp .8s linear infinite;display:none;z-index:2;pointer-events:none;}
   .pl-spin.on{display:block;}
   @keyframes plSp{to{transform:rotate(360deg)}}
@@ -5495,8 +5505,21 @@ function plRenderSave(){
   const on = (typeof savedSet !== 'undefined') && !!savedSet['v_' + currentPlayerItem.id];
   b.classList.toggle('saved', on); b.querySelector('span').textContent = on ? 'Saved' : 'Save';
 }
+/* a Short never plays in the long-video player: it opens in the Reels tab, like a normal reel */
+function gzOpenAsReel(item){
+  const idx = shortsData.findIndex(v=> v.id === item.id);
+  if(idx === -1) return false;
+  try{ if(playerScreen.classList.contains('show')){ playerScreen.classList.remove('show'); playerVideo.pause(); playerVideo.src=''; if(window.__plFsExit) window.__plFsExit(); } }catch(e){}
+  ['channelScreen','searchScreen','commentsScreen'].forEach(id=>{ const el = document.getElementById(id); if(el) el.classList.remove('show'); });
+  document.querySelectorAll('.nav-btn[data-view]').forEach(b=>b.classList.toggle('active', b.dataset.view==='shortsView'));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id==='shortsView'));
+  const sl = document.querySelector(`#shortsScroll .short-slide[data-idx="${idx}"]`);
+  if(sl) sl.scrollIntoView({block:'start'});
+  return true;
+}
 function openPlayer(item){
   if(!item) return;
+  if(item.kind === 'short' && gzOpenAsReel(item)) return;
   if(item.underReview){ toast('This video is under review — it cannot be played yet (security)'); return; }
   document.querySelectorAll('#shortsScroll video').forEach(v=> v.pause());
   currentPlayerItem = item;
@@ -5541,24 +5564,45 @@ document.getElementById('plChRowClickable').addEventListener('click', ()=>{
   if(currentPlayerItem) openChannelScreen(currentPlayerItem.channelId, currentPlayerItem.channelName, currentPlayerItem.channelLogo);
 });
 
-function renderRelatedVideos(item){
-  const others = shortsData.filter(v => v.id !== item.id).slice(0, 15);
+/* Under a long video: more LONG videos (big 16:9 cards) with a row of Shorts in between - like YouTube */
+async function gzRelatedLongList(item){
+  const feed = document.getElementById('longFeed');
+  let list = (feed && feed._data && feed._data.length) ? feed._data.slice() : [];
+  if(!list.length){
+    try{
+      const sn = await db.collection('videos').where('kind','==','long').limit(40).get();
+      list = sn.docs.map(d=>({id:d.id, ...d.data()})).filter(v=> !v.underReview && v.videoURL && (!v.status || v.status==='approved'));
+    }catch(e){ list = []; }
+  }
+  return list.filter(v=> v.id !== item.id && !isBlockedUid(v.channelId));
+}
+function gzDurTxt(sec){ sec = Math.max(0, Math.floor(sec||0)); if(!sec) return ''; const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h ? h+':'+String(m).padStart(2,'0') : m)+':'+String(x).padStart(2,'0'); }
+async function renderRelatedVideos(item){
   const c = document.getElementById('relatedVideosContainer');
   c.innerHTML = '';
-  if(others.length===0){ c.innerHTML = `<div class="empty-state">No other videos yet.</div>`; return; }
-  others.forEach((v,i)=>{
-    const card = document.createElement('div'); card.className='video-card'; card.dataset.idx=i;
-    card.innerHTML = `
-      <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${v.thumbURL}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}<div class="duration">HD</div></div>
+  const longs = (await gzRelatedLongList(item)).slice(0, 20);
+  if(!currentPlayerItem || currentPlayerItem.id !== item.id) return;   /* the viewer already moved on */
+  const shorts = shortsData.filter(v=> v.id !== item.id && v.thumbURL !== undefined && !v.underReview).slice(0, 12);
+  const longCard = (v,i)=>{
+    const d = gzDurTxt(v.dur);
+    return `<div class="video-card" data-lid="${v.id}">
+      <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${v.thumbURL}" style="object-fit:cover">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}${d ? `<div class="duration">${d}</div>` : ''}</div>
       <div class="video-info">
         <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${v.channelLogo}">` : initials(v.channelName)}</div>
         <div class="meta"><p class="title">${v.title}</p><div class="sub">${v.channelName} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
-      </div>`;
-    c.appendChild(card);
-    applyChannelBadgeToAvatar(v.channelId, card.querySelector('.video-info .avatar'));
-  });
-  c._data = others;
-  c.onclick = e=>{ const card=e.target.closest('.video-card'); if(!card) return; openPlayer(c._data[+card.dataset.idx]); };
+      </div></div>`;
+  };
+  const shelf = shorts.length ? `<div class="rl-shelf"><div class="rl-h"><span class="rl-hi"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#fff" d="M9 7v10l8-5z"/></svg></span>Shorts</div><div class="rl-row">${shorts.map(v=>`<div class="rl-sc" data-sid="${v.id}">${v.thumbURL ? `<img src="${(typeof reelPoster==='function') ? reelPoster(v) : v.thumbURL}" loading="lazy" alt="">` : ''}<div class="rl-sg"><div class="rl-st">${String(v.title||'').replace(/</g,'&lt;')}</div><div class="rl-sv">${v.views||0} views</div></div></div>`).join('')}</div></div>` : '';
+  if(!longs.length && !shorts.length){ c.innerHTML = `<div class="empty-state">No other videos yet.</div>`; return; }
+  c.innerHTML = longs.slice(0,2).map(longCard).join('') + shelf + longs.slice(2).map(longCard).join('');
+  c._long = longs;
+  c.onclick = e=>{
+    const sc = e.target.closest('.rl-sc');
+    if(sc){ const v = shortsData.find(x=>x.id === sc.dataset.sid); if(v) openPlayer(v); return; }
+    const card = e.target.closest('.video-card'); if(!card) return;
+    const v = c._long.find(x=>x.id === card.dataset.lid); if(v) openPlayer(v);
+  };
+  c.querySelectorAll('.video-card .avatar').forEach(a=>{ const m = c._long.find(x=>x.id === a.closest('.video-card').dataset.lid); if(m) applyChannelBadgeToAvatar(m.channelId, a); });
 }
 
 /* ================================================================
