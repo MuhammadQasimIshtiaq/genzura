@@ -25,6 +25,10 @@ service cloud.firestore {
     // numeric change of a counter field (missing field = 0)
     function delta(f)   { return request.resource.data.get(f, 0) - resource.data.get(f, 0); }
     function isStr(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    // image / media URL written by a user: null, or https:// with no quote, angle bracket or space (blocks HTML-attribute injection)
+    function safeUrl(u) { return u == null || (u is string && u.size() <= 500 && u.matches('https://[^"<>\\s\']*')); }
+    // 'YYYY-MM' of a timestamp (used for one-withdrawal-per-month ids)
+    function monthKey(t) { return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month()); }
 
     // day number used by coins / streak (changes at midnight Pakistan time, UTC+5)
     function flToday()  { return math.floor((request.time.toMillis() + 18000000) / 86400000); }
@@ -32,7 +36,7 @@ service cloud.firestore {
     // follow helpers
     function subPath(a, b) { return /databases/$(database)/documents/subscriptions/$(a + '_' + b); }
     function followsBoth(a, b) { return exists(subPath(a, b)) && exists(subPath(b, a)); }
-    // mutual phone-contacts link (written ONLY by the Netlify function 'contacts'; doc id = sorted "uidA_uidB")
+    // mutual phone-contacts link (written ONLY by the Cloudflare worker route /contacts; doc id = sorted "uidA_uidB")
     function contactPath(a, b) { return /databases/$(database)/documents/contactLinks/$(a < b ? a + '_' + b : b + '_' + a); }
     // chat / call allowed when both follow each other OR are in each other's phone contacts
     function canTalk(a, b) { return followsBoth(a, b) || exists(contactPath(a, b)); }
@@ -126,6 +130,7 @@ service cloud.firestore {
         && !('premiumUntil' in request.resource.data)
         && !('blueUntil' in request.resource.data)
         && !('suspended' in request.resource.data)
+        && safeUrl(request.resource.data.get('logoURL', null))
         && request.resource.data.channelId is string
         && getAfter(/databases/$(database)/documents/channelIds/$(request.resource.data.channelId)).data.ownerUid == me());
 
@@ -136,9 +141,9 @@ service cloud.firestore {
         isAdmin()
         // owner: edit own profile, but never the protected counters / badges
         || (me() == uid
-            && !changed().hasAny(['subscriberCount', 'likesTotal', 'referralCount', 'referredByAdmin', 'premiumUntil', 'blueUntil', 'createdAt', 'suspended', 'suspendReason', 'suspendedAt'])
-            // auto-monetization: owner may only switch monetized from off to ON (never off)
-            && (!changed().hasAny(['monetized']) || (request.resource.data.monetized == true && resource.data.get('monetized', false) == false))
+            && !changed().hasAny(['subscriberCount', 'likesTotal', 'referralCount', 'referredByAdmin', 'premiumUntil', 'blueUntil', 'createdAt', 'suspended', 'suspendReason', 'suspendedAt', 'monetized'])
+            // monetized is switched ON only by the worker route /monetize-check (service account) or the admin
+            && (!changed().hasAny(['logoURL']) || safeUrl(request.resource.data.get('logoURL', null)))
             && (request.resource.data.get('channelId', null) == resource.data.get('channelId', null)
                 || getAfter(/databases/$(database)/documents/channelIds/$(request.resource.data.channelId)).data.ownerUid == me()))
         // anyone else: ONLY subscriberCount +1 / -1 and ONLY together with a real follow / unfollow
@@ -173,6 +178,7 @@ service cloud.firestore {
         && request.resource.data.channelId == me()
         && exists(/databases/$(database)/documents/channels/$(me()))
         && isStr(request.resource.data.title, 300)
+        && safeUrl(request.resource.data.get('thumbURL', null))
         && request.resource.data.views == 0
         && request.resource.data.get('status', '') == 'pending'
         && request.resource.data.get('likesCount', 0) == 0
@@ -184,6 +190,7 @@ service cloud.firestore {
         // owner edits (title, desc, boost, name/logo sync ...) but never counters / identity
         || (resource.data.channelId == me()
             && !changed().hasAny(['views', 'likesCount', 'commentsCount', 'sharesCount', 'watchCount', 'watchPctSum', 'skipsCount', 'channelId', 'createdAt', 'status', 'reviewedBy', 'reviewedAt', 'rejectReason'])
+            && (!changed().hasAny(['thumbURL']) || safeUrl(request.resource.data.get('thumbURL', null)))
             // videoURL: only once, to swap the admin's review copy for the compressed upload (own storage only)
             && (!changed().hasAny(['videoURL'])
                 || (resource.data.get('reviewCopy', false) == true
@@ -382,10 +389,16 @@ service cloud.firestore {
     // ================================================================
     match /referrals/{id} {
       allow read: if notFrozen() && (signedIn() && (resource.data.referrerUid == me() || resource.data.newUid == me() || isAdmin()));
+      // ONE referral per new account (doc id = newUid), and the referrer must really own the channel id that was used
       allow create: if notFrozen() && (signedIn()
         && request.resource.data.newUid == me()
+        && id == me()
+        && request.resource.data.keys().hasOnly(['referrerUid', 'referrerChannelId', 'newUid', 'newChannelId', 'createdAt'])
         && request.resource.data.referrerUid is string
-        && request.resource.data.referrerUid != me());
+        && request.resource.data.referrerUid != me()
+        && request.resource.data.referrerChannelId is string
+        && get(/databases/$(database)/documents/channelIds/$(request.resource.data.referrerChannelId)).data.ownerUid == request.resource.data.referrerUid
+        && request.resource.data.createdAt == request.time);
       allow update, delete: if notFrozen() && (isAdmin());
     }
 
@@ -765,9 +778,16 @@ service cloud.firestore {
     // withdrawals (min $2): same payment method as the saved form -> 'approved' automatically, a different one -> 'pending' for the team
     match /withdrawals/{id} {
       allow read: if notFrozen() && (signedIn() && (resource.data.uid == me() || isAdmin()));
+      // ONE request per user per month (doc id = uid_YYYY-MM), amount capped at 1000, and only small requests (<= 25)
+      // may start as 'approved' (same payment method); everything bigger must start 'pending' for the team.
       allow create: if notFrozen() && (signedIn() && request.resource.data.uid == me()
-        && request.resource.data.status in ['approved', 'pending']
-        && request.resource.data.amount is number && request.resource.data.amount >= 2
+        && request.resource.data.amount is number && request.resource.data.amount >= 2 && request.resource.data.amount <= 1000
+        && request.resource.data.month is string
+        && (request.resource.data.month == monthKey(request.time)
+            || request.resource.data.month == monthKey(request.time + duration.value(5, 'h')))
+        && id == me() + '_' + request.resource.data.month
+        && (request.resource.data.status == 'pending'
+            || (request.resource.data.status == 'approved' && request.resource.data.amount <= 25))
         && get(/databases/$(database)/documents/channels/$(me())).data.get('monetized', false) == true);
       allow update, delete: if notFrozen() && (isAdmin());
     }

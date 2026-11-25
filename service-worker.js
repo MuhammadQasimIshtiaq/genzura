@@ -6,7 +6,7 @@
    - Page (index.html): network-first, but if the network is slow (4 sec) the cached copy is shown right away.
    - Static files like icons/manifest: cache-first + refresh in the background (instant load). */
 
-const CACHE_NAME = 'gupzy-shell-v228';
+const CACHE_NAME = 'gupzy-shell-v229';
 const APP_SHELL = [
   './',
   './icon-192.png',
@@ -92,7 +92,12 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || './';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) { if ('focus' in c) return c.focus(); }
+    for (const c of list) {
+      if ('focus' in c) {
+        /* app already open: bring it to front AND go to the notification's page */
+        return c.focus().then((f) => { try { if (f && 'navigate' in f && url && url !== './') return f.navigate(url); } catch (e) {} return f; }).catch(() => c);
+      }
+    }
     return self.clients.openWindow(url);
   }));
 });

@@ -5,6 +5,6 @@
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
-    "run_worker_first": ["/", "/index.html", "/studio", "/studio/", "/__/*", "/sitemap-videos.xml", "/.well-known/*"]
+    "run_worker_first": ["/", "/index.html", "/studio", "/studio/", "/__/*", "/sitemap-videos.xml", "/.well-known/*", "/favicon.ico", "/favicon-32.png", "/favicon-48.png", "/favicon-96.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"]
   }
 }

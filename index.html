@@ -43,6 +43,7 @@
 </script>
 
 <!-- ===================== PWA (Add to Home Screen / APK) ===================== -->
+<script>window.safeUrl=function(u){u=String(u==null?"":u).trim();if(/["'<>\s`]/.test(u))return "";if(/^(https:\/\/|blob:|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(u))return u;if(/^[\w.\/-]+$/.test(u))return u;return "";};</script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="https://gupzy.com/favicon.ico" sizes="any">
@@ -1994,7 +1995,7 @@ function renderPendingUploads(){
       <div style="display:flex;gap:8px;margin-top:8px"><button onclick="gzRetryUpload('${p.id}')" style="padding:7px 14px;border-radius:16px;border:0;background:#4a5cff;color:#fff;font-weight:700">Try again</button><button onclick="gzDismissUpload('${p.id}')" style="padding:7px 14px;border-radius:16px;border:0;background:#8883;font-weight:600">Remove</button></div></div></div>
     </div>` : `
     <div class="video-card" style="opacity:0.6;">
-      <div class="thumb-wrap reel-thumb">${p.thumbUrl ? `<img class="thumb" src="${p.thumbUrl}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(p.title)},${colorFor(p.title+'x')})"></div>`}<div class="duration">${p.status || 'Uploading…'}</div></div>
+      <div class="thumb-wrap reel-thumb">${p.thumbUrl ? `<img class="thumb" src="${safeUrl(p.thumbUrl)}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(p.title)},${colorFor(p.title+'x')})"></div>`}<div class="duration">${p.status || 'Uploading…'}</div></div>
       <div class="video-info"><div class="meta"><p class="title">${p.title}</p><div class="sub">${p.status || 'Uploading'}. Keep the app or website open until it finishes uploading.</div></div></div>
     </div>`).join('');
 }
@@ -2103,7 +2104,7 @@ async function processPendingReferral(newChannelId){
     if(!idDoc.exists) return;
     const referrerUid = idDoc.data().ownerUid;
     if(referrerUid === currentUser.uid) return;
-    await db.collection('referrals').add({
+    await db.collection('referrals').doc(currentUser.uid).set({   /* one referral per new account */
       referrerUid, referrerChannelId: ref,
       newUid: currentUser.uid, newChannelId,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -2458,11 +2459,11 @@ function openEditChannel(){
 
   const logoWrap = document.getElementById('ecLogoPicker');
   logoWrap.innerHTML = currentChannel.logoURL
-    ? `<img src="${currentChannel.logoURL}">`
+    ? `<img src="${safeUrl(currentChannel.logoURL)}">`
     : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>`;
   const bannerWrap = document.getElementById('ecBannerPicker');
   bannerWrap.innerHTML = currentChannel.bannerURL
-    ? `<img src="${currentChannel.bannerURL}">`
+    ? `<img src="${safeUrl(currentChannel.bannerURL)}">`
     : `<div class="cc-hint" id="ecBannerHint"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 15l-5-5-9 9"/></svg>Change banner</div>`;
 
   const catGrid = document.getElementById('ecCatGrid');
@@ -2822,7 +2823,7 @@ function applyChannelToUI(){
   setMyBlocks(currentChannel.blockedUids);
   const headerAv = document.getElementById('headerAvatar');
   headerAv.style.background = currentChannel.logoURL ? 'transparent' : colorFor(currentChannel.name);
-  headerAv.innerHTML = currentChannel.logoURL ? `<img src="${currentChannel.logoURL}">` : initials(currentChannel.name);
+  headerAv.innerHTML = currentChannel.logoURL ? `<img src="${safeUrl(currentChannel.logoURL)}">` : initials(currentChannel.name);
   { const hb = avatarBadgeOverlayHTML(currentChannel, currentUser.uid); headerAv.classList.toggle('has-badge', !!hb); if(hb) headerAv.insertAdjacentHTML('beforeend', hb); }
   document.getElementById('profileName').textContent = currentChannel.name;
   document.getElementById('profileHandle').textContent = '@' + (currentChannel.channelId || currentChannel.name.toLowerCase().replace(/[^a-z0-9]+/g,''));
@@ -2830,11 +2831,11 @@ function applyChannelToUI(){
   { const d = document.getElementById('profileDesc'); d.textContent = currentChannel.desc || ''; d.style.display = currentChannel.desc ? '' : 'none'; }
   const avBig = document.getElementById('profileAvatarBig');
   avBig.style.background = currentChannel.logoURL ? 'transparent' : 'linear-gradient(135deg,#7b5cff,#ff5c8a)';
-  avBig.innerHTML = currentChannel.logoURL ? `<img src="${currentChannel.logoURL}">` : initials(currentChannel.name);
+  avBig.innerHTML = currentChannel.logoURL ? `<img src="${safeUrl(currentChannel.logoURL)}">` : initials(currentChannel.name);
   avBig.insertAdjacentHTML('beforeend', avatarBadgeOverlayHTML(currentChannel, currentUser.uid));
   const ownBadgeRowEl = document.getElementById('profileBadgeRow');
   if(ownBadgeRowEl) ownBadgeRowEl.innerHTML = channelBadgeRowHTML(currentChannel);
-  document.getElementById('profileBanner').innerHTML = currentChannel.banner_url || currentChannel.bannerURL ? `<img src="${currentChannel.bannerURL}">` : '';
+  document.getElementById('profileBanner').innerHTML = currentChannel.banner_url || currentChannel.bannerURL ? `<img src="${safeUrl(currentChannel.bannerURL)}">` : '';
   updateProfileStats();
 }
 
@@ -3386,13 +3387,13 @@ function appendShortsBatch(scroll){
     const slide = document.createElement('div'); slide.className='short-slide'; slide.dataset.idx = i % shortsData.length;
     slide.innerHTML = `
       <div class="short-video-box">
-        <div class="short-bg"><video data-src="${s.videoURL}" poster="${reelPoster(s)}" loop playsinline webkit-playsinline preload="none" disablePictureInPicture disableRemotePlayback controlsList="nodownload noremoteplayback noplaybackrate" oncontextmenu="return false"></video></div>
+        <div class="short-bg"><video data-src="${safeUrl(s.videoURL)}" poster="${reelPoster(s)}" loop playsinline webkit-playsinline preload="none" disablePictureInPicture disableRemotePlayback controlsList="nodownload noremoteplayback noplaybackrate" oncontextmenu="return false"></video></div>
         <div class="video-watermark"><span class="wm-logo">Z</span><span class="wm-text">Gupzy</span></div>
         <div class="short-badge"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M7 4l14 8-14 8z"/></svg>Reels</div>
         <div class="short-content">
           <div class="short-left">
 
-            <div class="ch"><div class="avatar ch-clickable" data-bduid="${s.channelId||''}" style="background:${colorFor(s.channelName)}">${s.channelLogo ? `<img src="${s.channelLogo}" loading="lazy" decoding="async">` : initials(s.channelName)}</div><span class="ch-clickable ch-name-text">${s.channelName}</span><button class="join-mini" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}">Follow</button></div>
+            <div class="ch"><div class="avatar ch-clickable" data-bduid="${s.channelId||''}" style="background:${colorFor(s.channelName)}">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}" loading="lazy" decoding="async">` : initials(s.channelName)}</div><span class="ch-clickable ch-name-text">${s.channelName}</span><button class="join-mini" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}">Follow</button></div>
             <div class="desc desc-open">${s.title}</div>
           </div>
         </div>
@@ -4038,7 +4039,7 @@ function buildProfileGrid(shown, withOptions){
   const grid = document.createElement('div'); grid.className = 'pf-grid';
   shown.forEach(({v, i})=>{
     const tile = document.createElement('div'); tile.className = 'pf-tile'; tile.dataset.idx = i;
-    tile.innerHTML = `${v.thumbURL ? `<img src="${v.thumbURL}" loading="lazy" decoding="async">` : `<div class="pf-ph" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}
+    tile.innerHTML = `${v.thumbURL ? `<img src="${safeUrl(v.thumbURL)}" loading="lazy" decoding="async">` : `<div class="pf-ph" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}
       <div class="pf-views"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>${fmtCount(v.views||0)}</div>
       ${withOptions ? `<div class="video-options-btn pf-more" data-optidx="${i}">⋮</div>` : ''}`;
     grid.appendChild(tile);
@@ -4106,7 +4107,7 @@ async function loadYourComments(){
       const v = cm.video;
       const row = document.createElement('div'); row.className='comment-row';
       row.innerHTML = `
-        ${v.thumbURL ? `<img class="cr-thumb" src="${v.thumbURL}">` : `<div class="cr-thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}
+        ${v.thumbURL ? `<img class="cr-thumb" src="${safeUrl(v.thumbURL)}">` : `<div class="cr-thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}
         <div class="cr-body">
           <div class="cr-name" style="font-size:13px;font-weight:700;margin-bottom:2px;">${cm.authorName||'Someone'}</div>
           <p class="cr-text">${cm.text||''}</p>
@@ -4200,7 +4201,7 @@ function renderJoin(subs){
   subs.forEach(s=>{
     c.insertAdjacentHTML('beforeend', `
       <div class="join-list-item">
-        <div class="avatar ch-clickable" data-bduid="${s.channelId||''}" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}" style="background:${colorFor(s.channelName)};cursor:pointer;">${s.channelLogo ? `<img src="${s.channelLogo}">` : initials(s.channelName)}</div>
+        <div class="avatar ch-clickable" data-bduid="${s.channelId||''}" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}" style="background:${colorFor(s.channelName)};cursor:pointer;">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}">` : initials(s.channelName)}</div>
         <div class="info ch-clickable" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}" style="cursor:pointer;"><div class="cname">${s.channelName}</div><div class="csub">Following</div></div>
         <button class="join-btn-small joined" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}">Following ✓</button>
       </div>`);
@@ -4366,9 +4367,9 @@ async function performVideoSearch(rawQ){
   all.forEach((v,i)=>{
     const card = document.createElement('div'); card.className='video-card'; card.style.margin='0 0 14px'; card.dataset.idx=i;
     card.innerHTML = `
-      <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${v.thumbURL}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}<div class="duration">${v.kind==='short'?'Short':'HD'}</div></div>
+      <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${safeUrl(v.thumbURL)}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}<div class="duration">${v.kind==='short'?'Short':'HD'}</div></div>
       <div class="video-info">
-        <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${v.channelLogo}">` : initials(v.channelName)}</div>
+        <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${safeUrl(v.channelLogo)}">` : initials(v.channelName)}</div>
         <div class="meta"><p class="title">${v.title}</p><div class="sub">${v.channelName} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
       </div>`;
     resultsEl.appendChild(card);
@@ -5537,7 +5538,7 @@ function openPlayer(item){
   document.getElementById('plDesc').textContent = item.desc || 'No description.';
   const av = document.getElementById('plChAvatar');
   av.style.background = colorFor(item.channelName);
-  av.innerHTML = item.channelLogo ? `<img src="${item.channelLogo}">` : initials(item.channelName);
+  av.innerHTML = item.channelLogo ? `<img src="${safeUrl(item.channelLogo)}">` : initials(item.channelName);
   av.classList.remove('has-badge');
   applyChannelBadgeToAvatar(item.channelId, av);
   playerVideo.poster = item.thumbURL ? (item.thumbURL.includes('/image/upload/') ? item.thumbURL.replace('/image/upload/','/image/upload/f_jpg,q_auto,w_720/') : item.thumbURL) : BLANK_POSTER;
@@ -5601,9 +5602,9 @@ async function renderRelatedVideos(item){
   const longCard = (v,i)=>{
     const d = gzDurTxt(v.dur);
     return `<div class="video-card" data-lid="${v.id}">
-      <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${v.thumbURL}" style="object-fit:cover">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}${d ? `<div class="duration">${d}</div>` : ''}</div>
+      <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${safeUrl(v.thumbURL)}" style="object-fit:cover">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}${d ? `<div class="duration">${d}</div>` : ''}</div>
       <div class="video-info">
-        <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${v.channelLogo}">` : initials(v.channelName)}</div>
+        <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${safeUrl(v.channelLogo)}">` : initials(v.channelName)}</div>
         <div class="meta"><p class="title">${v.title}</p><div class="sub">${v.channelName} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
       </div></div>`;
   };
@@ -5658,7 +5659,7 @@ async function openChannelScreen(channelId, fallbackName, fallbackLogo){
   if(currentUser && channelId !== currentUser.uid){ blockedMe(channelId).then(b=>{ if(b){ channelScreen.classList.remove('show'); toast('This profile is not available'); } }).catch(()=>{}); }
   document.getElementById('chName').textContent = fallbackName || '—';
   document.getElementById('chAvatarBig').style.background = fallbackLogo ? 'transparent' : colorFor(fallbackName);
-  document.getElementById('chAvatarBig').innerHTML = fallbackLogo ? `<img src="${fallbackLogo}">` : initials(fallbackName);
+  document.getElementById('chAvatarBig').innerHTML = fallbackLogo ? `<img src="${safeUrl(fallbackLogo)}">` : initials(fallbackName);
   document.getElementById('chVideosContainer').innerHTML = `<div class="empty-state">Loading...</div>`;
   ['chFollowing','chFollowers','chLikes'].forEach(id=>{ document.getElementById(id).textContent = '0'; });
   /* how many channels this person follows */
@@ -5689,10 +5690,10 @@ async function openChannelScreen(channelId, fallbackName, fallbackLogo){
 
     document.getElementById('chStats').textContent = `${ch.subscriberCount||0} followers`;
     document.getElementById('chFollowers').textContent = fmtCount(ch.subscriberCount||0);
-    document.getElementById('chBanner').innerHTML = ch.bannerURL ? `<img src="${ch.bannerURL}">` : '';
+    document.getElementById('chBanner').innerHTML = ch.bannerURL ? `<img src="${safeUrl(ch.bannerURL)}">` : '';
     if(ch.logoURL){
       document.getElementById('chAvatarBig').style.background = 'transparent';
-      document.getElementById('chAvatarBig').innerHTML = `<img src="${ch.logoURL}">`;
+      document.getElementById('chAvatarBig').innerHTML = `<img src="${safeUrl(ch.logoURL)}">`;
     }
     document.getElementById('chAvatarBig').insertAdjacentHTML('beforeend', avatarBadgeOverlayHTML(ch, channelId));
     const badgeRowEl = document.getElementById('chBadgeRow');
@@ -5957,7 +5958,7 @@ function renderComments(comments){
   comments.forEach(cm=>{
     c.insertAdjacentHTML('beforeend', `
       <div class="comment-item">
-        <div class="avatar" data-bduid="${String(cm.authorId||'').replace(/[^\w-]/g,'')}" style="background:${colorFor(cm.authorName)}">${cm.authorLogo ? `<img src="${cm.authorLogo}">` : initials(cm.authorName)}</div>
+        <div class="avatar" data-bduid="${String(cm.authorId||'').replace(/[^\w-]/g,'')}" style="background:${colorFor(cm.authorName)}">${cm.authorLogo ? `<img src="${safeUrl(cm.authorLogo)}">` : initials(cm.authorName)}</div>
         <div><div class="c-name">${gzEsc(cm.authorName)}${cm.creatorHeart ? ' <span title="Loved by creator">❤️</span>' : ''}</div><div class="c-text">${gzEsc(cm.text)}</div><div class="c-meta">${timeAgo(cm.createdAt)}${(currentUser && cm.authorId!==currentUser.uid) ? ' <a class="gz-rep" data-vcrep="'+gzEsc(cm.id)+'">🚩 Report</a>' : ''}</div></div>
       </div>`);
     applyChannelBadgeToAvatar(cm.authorId, c.lastElementChild.querySelector('.avatar'));
@@ -8007,9 +8008,9 @@ function renderNew(){
   $('igShare').disabled=!files.length||busy||!$('igOwn').checked;
   if(!files.length)return;
   const f=files[sel];
-  $('igPrev').innerHTML=f.type==='video'?`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:34px 22px;min-height:180px;"><div style="font-size:34px">🔒</div><div style="font-weight:800">Video preview is off</div><div style="font-size:12.5px;opacity:.7;line-height:1.5">For security every video is checked before anyone can play it. It is already being sent for review while you write the caption.</div></div>`:`<img src="${f.url}" alt="">`;
+  $('igPrev').innerHTML=f.type==='video'?`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:34px 22px;min-height:180px;"><div style="font-size:34px">🔒</div><div style="font-weight:800">Video preview is off</div><div style="font-size:12.5px;opacity:.7;line-height:1.5">For security every video is checked before anyone can play it. It is already being sent for review while you write the caption.</div></div>`:`<img src="${safeUrl(f.url)}" alt="">`;
   edRefresh();
-  $('igThumbs').innerHTML=files.map((x,i)=>`<div class="ig-th ${i===sel?'sel':''}" data-i="${i}">${x.type==='video'?`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(127,127,127,.25)">🎬</div>`:`<img src="${x.url}">`}<button data-r="${i}">&times;</button></div>`).join('')+(files.length<10?'<div class="ig-th add" id="igAdd">+</div>':'');
+  $('igThumbs').innerHTML=files.map((x,i)=>`<div class="ig-th ${i===sel?'sel':''}" data-i="${i}">${x.type==='video'?`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(127,127,127,.25)">🎬</div>`:`<img src="${safeUrl(x.url)}">`}<button data-r="${i}">&times;</button></div>`).join('')+(files.length<10?'<div class="ig-th add" id="igAdd">+</div>':'');
 }
 function vdur(url){return new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;let d=0;const fin=x=>{if(d)return;d=1;clearTimeout(tm);r(x);};const tm=setTimeout(()=>fin(0),5000);v.onloadedmetadata=()=>fin(isFinite(v.duration)?v.duration:0);v.onerror=()=>fin(0);v.src=url;});}
 $('igFile').addEventListener('change',async e=>{
@@ -8165,7 +8166,7 @@ function edRefresh(){
   const f=files[sel],bar=$('igEditBar');
   if(!f||f.type!=='image'||/gif/i.test(f.file.type||'')){bar.classList.add('hidden');return;}
   bar.classList.remove('hidden');
-  $('igFilt').innerHTML=Object.keys(PRESETS).map(k=>`<div class="ig-fi ${f.adj.p===k?'on':''}" data-p="${k}"><img src="${f.url}" style="filter:${presetCss({p:k,b:100,c:100,s:100})}" alt="">${PRESETS[k].n}</div>`).join('');
+  $('igFilt').innerHTML=Object.keys(PRESETS).map(k=>`<div class="ig-fi ${f.adj.p===k?'on':''}" data-p="${k}"><img src="${safeUrl(f.url)}" style="filter:${presetCss({p:k,b:100,c:100,s:100})}" alt="">${PRESETS[k].n}</div>`).join('');
   $('igFilt').classList.toggle('hidden',edTab!=='f');$('igAdj').classList.toggle('hidden',edTab!=='e');
   bar.querySelectorAll('.ig-edtabs button').forEach(b=>b.classList.toggle('on',b.dataset.et===edTab));
   [['b','igAb'],['c','igAc'],['s','igAs']].forEach(([k,id])=>{$(id).value=f.adj[k];$(id).nextElementSibling.textContent=f.adj[k];});

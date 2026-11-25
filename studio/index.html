@@ -474,7 +474,10 @@ function earnCriteria(){
 /* all 4 done -> the channel is monetized automatically (no application) */
 function autoMonetize(){
   try{ if(!currentChannel || currentChannel.monetized || !S.loaded || S.autoTried) return; if(!earnCriteria().every(c=>c.have>=c.need)) return; S.autoTried = true;
-    db.collection('channels').doc(currentUser.uid).update({ monetized:true }).then(()=>{ toast('🎉 Your channel is now monetized!'); }).catch(()=>{ S.autoTried=false; }); }catch(e){}
+    /* the server checks the 4 rules again and switches monetization on (the app itself is not allowed to write "monetized") */
+    currentUser.getIdToken().then(tok=>fetch('https://arain-api.muhammadqasimishtiaq0604.workers.dev/monetize-check',{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+tok }, body:'{}' }))
+      .then(r=>r.json()).then(d=>{ if(d && d.monetized){ toast('🎉 Your channel is now monetized!'); } else { S.autoTried=false; } })
+      .catch(()=>{ S.autoTried=false; }); }catch(e){}
 }
 /* ---------- country-wise payout math (same rules as the Admin Panel, see index.html) ----------
    Ad revenue is entered per platform + country. Each amount is shared ONLY between the views from that platform + country.
@@ -755,23 +758,29 @@ function withdrawCard(){
   if(last.length) h += '<div class="st-sub" style="margin-top:12px">Recent requests</div>'+last.map(w=>'<div class="st-line"><span>$'+(w.amount||0).toFixed(2)+' &middot; '+(w.paymentType==='international'?'Payoneer':E(w.bankName||'Local'))+'</span><b>'+(w.status==='approved'?'&#10003; Approved':w.status==='rejected'?'Rejected':'&#9203; Pending')+'</b></div>').join('');
   return h + '</div>';
 }
+const AUTO_APPROVE_MAX = 25;   /* bigger requests always go to the team as 'pending' (also enforced in firestore.rules) */
 async function submitWithdraw(det, status){
   const amount = Math.floor(balance()*100)/100;
-  const doc = Object.assign({ uid:currentUser.uid, channelId:(currentChannel&&currentChannel.channelId)||null, amount, month:wdMonthKey(), status, createdAt:firebase.firestore.FieldValue.serverTimestamp() }, det);
-  const r = await db.collection('withdrawals').add(doc); S.wd.push(Object.assign({id:r.id},doc,{createdAt:new Date()}));
+  if(status==='approved' && amount>AUTO_APPROVE_MAX) status='pending';
+  S.lastWdStatus = status;
+  const month = wdMonthKey();
+  const doc = Object.assign({ uid:currentUser.uid, channelId:(currentChannel&&currentChannel.channelId)||null, amount, month, status, createdAt:firebase.firestore.FieldValue.serverTimestamp() }, det);
+  const id = currentUser.uid+'_'+month;   /* one request per month */
+  await db.collection('withdrawals').doc(id).set(doc); S.wd.push(Object.assign({id:id},doc,{createdAt:new Date()}));
   return amount;
 }
 function detOf(a){ return { paymentType:a.paymentType, bankName:a.bankName||null, accountTitle:a.accountTitle||null, accountNumber:a.accountNumber||null, payoneerId:a.payoneerId||null }; }
 function doneModal(msg){ modal('<div class="st-empty" style="color:var(--green);padding-top:80px;font-size:17px">&#10003; '+msg+'</div><button class="st-btn pri" id="wdDone" style="width:100%;background:var(--blue);color:#fff;border:0;border-radius:22px;padding:14px;font-size:16px;font-weight:700;margin-top:24px">Done</button>'); el('wdDone').onclick=()=>{ closeModal(); render(); }; }
 async function startWithdraw(){
   if(balance() < MIN_WD){ toast('You need at least $'+MIN_WD+' to withdraw'); return; }
+  if(S.wd.some(w=>w.month===wdMonthKey())){ toast('You already sent a withdrawal request this month. Contact support if you need a change.'); return; }
   if(!S.app){ try{ const a = await db.collection('monetization_applications').doc(currentUser.uid).get(); if(a.exists) S.app = a.data(); }catch(e){} }
-  if(!S.app){ openApply(async(saved)=>{ try{ const amt = await submitWithdraw(detOf(saved),'approved'); doneModal('Withdrawal of $'+amt.toFixed(2)+' requested and approved.'); }catch(e){ toast('Request failed: '+e.message); } }); return; }  /* first time: the form, once */
+  if(!S.app){ openApply(async(saved)=>{ try{ const amt = await submitWithdraw(detOf(saved),'approved'); doneModal(S.lastWdStatus==='approved' ? 'Withdrawal of $'+amt.toFixed(2)+' requested and approved.' : 'Withdrawal of $'+amt.toFixed(2)+' requested. The team will review it.'); }catch(e){ toast('Request failed: '+e.message); } }); return; }  /* first time: the form, once */
   const saved = S.app;
   modal('<button class="st-x" id="wdBack" style="font-size:22px;background:none;border:0;color:inherit;cursor:pointer">&#8592; Back</button><h1>Withdraw $'+balance().toFixed(2)+'</h1><div class="hint">Choose a payment method</div><div class="opt sel" data-pay="local"><div><b>Pakistan &mdash; Local</b><span>Bank, JazzCash, or EasyPaisa</span></div></div><div class="opt" data-pay="international"><div><b>International</b><span>Payoneer only</span></div></div><div id="wdMore"></div><button class="st-btn pri" id="wdGo" style="margin-top:22px;width:100%;background:var(--blue);color:#fff;border:0;border-radius:22px;padding:14px;font-size:16px;font-weight:700">Request withdrawal</button><div class="hint" id="wdMsg"></div>');
   let type = 'local'; const g=id=>el(id);
   function more(){
-    if(type === saved.paymentType){ g('wdMore').innerHTML = '<div class="hint" style="margin-top:12px">Same as your saved method &mdash; approved automatically.</div>'; return; }
+    if(type === saved.paymentType){ g('wdMore').innerHTML = '<div class="hint" style="margin-top:12px">Same as your saved method &mdash; approved automatically (requests above $25 are reviewed by the team).</div>'; return; }
     g('wdMore').innerHTML = type==='local'
       ? '<label class="f">Bank / Service name *</label><input type="text" id="wBank" placeholder="JazzCash, EasyPaisa, HBL..."><label class="f">Account title *</label><input type="text" id="wTitle"><label class="f">Account / mobile number *</label><input type="text" id="wNum"><div class="hint">Different method: enter details again. The team will review it.</div>'
       : '<label class="f">Payoneer email or customer ID *</label><input type="text" id="wPay"><div class="hint">Different method: enter details again. The team will review it.</div>';
@@ -785,7 +794,7 @@ async function startWithdraw(){
     else if(type==='local'){ if(!(v('wBank')&&v('wTitle')&&v('wNum'))){ toast('Fill all payment details'); return; } det = { paymentType:'local', bankName:v('wBank'), accountTitle:v('wTitle'), accountNumber:v('wNum'), payoneerId:null }; status='pending'; }
     else { if(!v('wPay')){ toast('Enter your Payoneer details'); return; } det = { paymentType:'international', bankName:null, accountTitle:null, accountNumber:null, payoneerId:v('wPay') }; status='pending'; }
     g('wdGo').disabled = true; g('wdMsg').textContent = 'Sending...';
-    try{ const amt = await submitWithdraw(det, status); doneModal(status==='approved' ? 'Withdrawal of $'+amt.toFixed(2)+' approved.' : 'Withdrawal of $'+amt.toFixed(2)+' requested. The team will review it.'); }
+    try{ const amt = await submitWithdraw(det, status); doneModal(S.lastWdStatus==='approved' ? 'Withdrawal of $'+amt.toFixed(2)+' approved.' : 'Withdrawal of $'+amt.toFixed(2)+' requested. The team will review it.'); }
     catch(e){ toast('Request failed: '+e.message); g('wdGo').disabled=false; g('wdMsg').textContent=''; }
   };
 }

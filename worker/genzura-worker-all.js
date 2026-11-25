@@ -8,6 +8,7 @@
      POST /anon-send          -> anonymous inbox message (server-side rate limit + push)   (NEW)
      POST /contacts           -> contacts sync / "who saved me" count                      (NEW)
      POST /translate          -> one-tap Urdu / English translate                         (NEW)
+     POST /monetize-check     -> server-side monetization eligibility check (turns monetized ON)  (NEW)
      CRON (every 5 min)       -> Real Moments: once a day at the random "Gupzy Time" sends ONE push to everybody   (NEW)
    Secrets: FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY,
             EXPRESSTURN_USER, EXPRESSTURN_PASS
@@ -1061,6 +1062,100 @@ async function aiChat(env, user, body) {
   return ctJ(200, { reply });
 }
 
+/* ================================================================
+   MONETIZATION CHECK  (POST /monetize-check, needs the user's Firebase login token)
+   The channel's "monetized" switch can NOT be set from the app any more (firestore.rules), only by this route (service account) or the admin.
+   Checks the 4 rules of the last 7 days with data the user cannot fake from the phone:
+     7 reels (posts with a video), 7 followers (subscriptions.joinedAt), 5 referrals (real, different new accounts that have a channel),
+     1000 watched reels (channels.watchDays, same counter Gupzy Studio shows).
+   Answer: { ok, monetized, criteria:[{label, have, need}] }.  A suspended channel is never monetized.
+   ================================================================ */
+const MZ_DAY = 86400000;
+async function mzCheck(env, user) {
+  const pid = String(env.FIREBASE_PROJECT_ID || "").trim();
+  if (!pid || !env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY) return ctJ(500, { error: "missing env vars" });
+  const me = user.localId;
+  const at = await anAccessToken(env);
+  const A = { Authorization: "Bearer " + at, "Content-Type": "application/json" };
+  const ROOT = `projects/${pid}/databases/(default)/documents`;
+  const DOCS = `https://firestore.googleapis.com/v1/${ROOT}`;
+
+  const cr = await fetch(`${DOCS}/channels/${me}`, { headers: A });
+  if (cr.status === 404) return ctJ(404, { error: "Create your channel first" });
+  if (!cr.ok) return ctJ(502, { error: "channel lookup failed" });
+  const cf = (await cr.json()).fields || {};
+  if (cf.monetized && cf.monetized.booleanValue === true) return ctJ(200, { ok: true, monetized: true, already: true });
+  if (cf.suspended && cf.suspended.booleanValue === true) return ctJ(403, { error: "This channel is suspended" });
+
+  const wk = Date.now() - 7 * MZ_DAY;
+  const ts = (f) => Date.parse((f && f.timestampValue) || "") || 0;
+  const str = (f) => (f && f.stringValue) || "";
+  const query = async (sq) => {
+    const r = await fetch(`${DOCS}:runQuery`, { method: "POST", headers: A, body: JSON.stringify({ structuredQuery: sq }) });
+    const rows = await r.json();
+    if (!r.ok) throw new Error("query failed");
+    return (Array.isArray(rows) ? rows : []).filter((x) => x.document).map((x) => x.document.fields || {});
+  };
+  const eq = (field, v) => ({ fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: v } } });
+
+  /* 1. reels: video posts of the last 7 days (a rejected one does not count) */
+  let reels = 0;
+  for (const f of await query({ from: [{ collectionId: "posts" }], where: eq("uid", me),
+    select: { fields: [{ fieldPath: "createdAt" }, { fieldPath: "media" }, { fieldPath: "status" }] }, limit: 1000 })) {
+    if (ts(f.createdAt) < wk || str(f.status) === "rejected") continue;
+    const vals = (f.media && f.media.arrayValue && f.media.arrayValue.values) || [];
+    const m0 = vals[0] && vals[0].mapValue && vals[0].mapValue.fields;
+    if (m0 && str(m0.type) === "video") reels++;
+  }
+
+  /* 2. followers: different accounts that followed in the last 7 days */
+  const fol = new Set();
+  for (const f of await query({ from: [{ collectionId: "subscriptions" }], where: eq("channelId", me),
+    select: { fields: [{ fieldPath: "joinedAt" }, { fieldPath: "subscriberId" }] }, limit: 1000 })) {
+    const s = str(f.subscriberId);
+    if (s && s !== me && ts(f.joinedAt) >= wk) fol.add(s);
+  }
+
+  /* 3. referrals: different new accounts of the last 7 days that really have a channel */
+  const cand = new Set();
+  for (const f of await query({ from: [{ collectionId: "referrals" }], where: eq("referrerUid", me),
+    select: { fields: [{ fieldPath: "createdAt" }, { fieldPath: "newUid" }] }, limit: 500 })) {
+    const n = str(f.newUid);
+    if (n && n !== me && ts(f.createdAt) >= wk) cand.add(n);
+  }
+  let ref = 0;
+  const ids = [...cand].filter((x) => /^[A-Za-z0-9_-]{6,128}$/.test(x)).slice(0, 100);
+  for (let i = 0; i < ids.length; i += 50) {
+    const br = await fetch(`${DOCS}:batchGet`, { method: "POST", headers: A, body: JSON.stringify({
+      documents: ids.slice(i, i + 50).map((x) => `${ROOT}/channels/${x}`), mask: { fieldPaths: ["name"] } }) });
+    const rows = await br.json();
+    for (const x of (Array.isArray(rows) ? rows : [])) if (x.found) ref++;
+  }
+
+  /* 4. watched reels: sum of the last 7 days of the daily counter (day = Pakistan date, same as the Studio) */
+  const wd = (cf.watchDays && cf.watchDays.mapValue && cf.watchDays.mapValue.fields) || {};
+  let watched = 0;
+  for (let i = 0; i < 7; i++) {
+    const t = new Date(Date.now() + 5 * 3600000 - i * MZ_DAY);
+    const k = t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(t.getUTCDate()).padStart(2, "0");
+    const v = wd[k];
+    if (v) watched += Math.max(0, Number(v.integerValue || v.doubleValue || 0));
+  }
+
+  const criteria = [
+    { label: "Upload 7 reels (last 7 days)", have: reels, need: 7 },
+    { label: "Get 7 followers (last 7 days)", have: fol.size, need: 7 },
+    { label: "Watch 1000 reels (3+ seconds each, last 7 days)", have: watched, need: 1000 },
+    { label: "Refer 5 new channels (last 7 days)", have: ref, need: 5 },
+  ];
+  if (!criteria.every((c) => c.have >= c.need)) return ctJ(200, { ok: true, monetized: false, criteria });
+
+  const pr = await fetch(`${DOCS}/channels/${me}?updateMask.fieldPaths=monetized`, { method: "PATCH", headers: A,
+    body: JSON.stringify({ fields: { monetized: { booleanValue: true } } }) });
+  if (!pr.ok) return ctJ(502, { error: "could not switch monetization on" });
+  return ctJ(200, { ok: true, monetized: true, criteria });
+}
+
 async function ctHandle(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CT_H });
   if (request.method !== "POST") return ctJ(405, { error: "POST only" });
@@ -1076,6 +1171,7 @@ async function ctHandle(request, env) {
     const body = await request.json().catch(() => ({}));
     if (path === "/ai") return await aiChat(env, user, body);
     if (path === "/translate") return await ctTranslate(body);
+    if (path === "/monetize-check") return await mzCheck(env, user);
     return await ctContacts(env, user, body);
   } catch (e) {
     return ctJ(500, { error: String((e && e.message) || e) });
@@ -1208,7 +1304,7 @@ const BASE_HANDLER = {
     if (request.method === "POST" && p === "/ring-ack") return rkHandle(request, env);
     if (request.method === "GET" && p === "/sitemap-videos.xml") return smHandle(request, env, ctx);
     if (p === "/play-verify") return pvHandle(request, env); /* handles its own OPTIONS preflight */
-    if (p === "/contacts" || p === "/translate" || p === "/ai") return ctHandle(request, env); /* handles its own OPTIONS preflight */
+    if (p === "/contacts" || p === "/translate" || p === "/ai" || p === "/monetize-check") return ctHandle(request, env); /* handles its own OPTIONS preflight */
     if (p === "/view") return VIEWS.fetch(request, env, ctx);
     return API.fetch(request, env, ctx);
   },
