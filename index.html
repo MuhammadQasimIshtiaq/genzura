@@ -536,6 +536,18 @@
   .pl-video-wrap video{width:100%;height:100%;object-fit:contain;}
   .pl-close{position:absolute;top:12px;left:12px;z-index:3;width:30px;height:30px;background:rgba(0,0,0,.5);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;}
   .pl-close svg{width:18px;height:18px;stroke:#fff;}
+  #playerScreen .video-watermark{top:10px;bottom:auto;right:10px;}
+  .pl-spin{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border:4px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:plSp .8s linear infinite;display:none;z-index:2;pointer-events:none;}
+  .pl-spin.on{display:block;}
+  @keyframes plSp{to{transform:rotate(360deg)}}
+  .pl-ctl{position:absolute;inset:0;z-index:2;opacity:0;transition:opacity .2s;pointer-events:none;background:linear-gradient(transparent 55%,rgba(0,0,0,.6));}
+  .pl-ctl.on{opacity:1;}
+  .pl-center{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:0;}
+  .pl-center svg{width:30px;height:30px;fill:#fff;}
+  .pl-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:6px 10px 8px;color:#fff;font-size:12px;font-weight:600;pointer-events:auto;}
+  .pl-bar input[type=range]{flex:1;min-width:0;accent-color:var(--accent,#ec2b8e);height:18px;margin:0;}
+  .pl-bar button{background:none;border:0;padding:2px;display:flex;color:#fff;}
+  .pl-bar button svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
   .pl-info{padding:16px;overflow-y:auto;}
   .pl-title{font-size:15.5px;font-weight:600;margin:0 0 6px;}
   .pl-meta{font-size:12.5px;color:var(--text-faint);margin-bottom:14px;}
@@ -1426,7 +1438,7 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
   </div>
 
   <div id="playerScreen">
-    <div class="pl-video-wrap"><div class="pl-close" id="playerCloseBtn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><video id="playerVideo" controls autoplay preload="auto" playsinline disablePictureInPicture disableRemotePlayback controlsList="nodownload noremoteplayback" oncontextmenu="return false"></video><div class="video-watermark"><span class="wm-logo">Z</span><span class="wm-text">Gupzy</span></div></div>
+    <div class="pl-video-wrap"><div class="pl-close" id="playerCloseBtn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><video id="playerVideo" autoplay preload="auto" playsinline disablePictureInPicture disableRemotePlayback controlsList="nodownload noremoteplayback" oncontextmenu="return false"></video><div class="pl-spin" id="plSpin"></div><div class="pl-ctl" id="plCtl"><button class="pl-center" id="plCenter" aria-label="Play or pause"></button><div class="pl-bar"><span id="plCur">0:00</span><input type="range" id="plSeek" min="0" max="1000" value="0" step="1"><span id="plDur">0:00</span><button id="plMute" aria-label="Sound"></button><button id="plFs" aria-label="Full screen"></button></div></div><div class="video-watermark"><span class="wm-logo">Z</span><span class="wm-text">Gupzy</span></div></div>
     <div class="pl-info">
       <p class="pl-title" id="plTitle"></p>
       <p class="pl-meta" id="plMeta"></p>
@@ -5698,8 +5710,44 @@ document.getElementById('playerCloseBtn').addEventListener('click', ()=>{
   if(visible){ const v = visible.querySelector('video'); if(v) v.play().catch(()=>{}); }
 });
 
-/* tap on video toggles play/pause as a reliable fallback alongside native controls */
-playerVideo.addEventListener('click', ()=>{ playerVideo.paused ? playerVideo.play() : playerVideo.pause(); });
+/* own player controls (the phone's built-in ones showed a loading circle that never went away) */
+(function(){
+  const v = playerVideo, wrap = v.parentElement, ctl = document.getElementById('plCtl'), spin = document.getElementById('plSpin');
+  const seek = document.getElementById('plSeek'), cur = document.getElementById('plCur'), dur = document.getElementById('plDur');
+  const center = document.getElementById('plCenter'), mute = document.getElementById('plMute'), fs = document.getElementById('plFs');
+  const I = { play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>', pause:'<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+    vol:'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+    mut:'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>',
+    full:'<svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>' };
+  const fmt = t=>{ t = Math.max(0, Math.floor(t||0)); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = t%60; return (h ? h+':'+String(m).padStart(2,'0') : m)+':'+String(s).padStart(2,'0'); };
+  let hideT = null, spinT = null, drag = false;
+  const icons = ()=>{ center.innerHTML = v.paused ? I.play : I.pause; mute.innerHTML = (v.muted || v.volume === 0) ? I.mut : I.vol; fs.innerHTML = I.full; };
+  const show = ()=>{ ctl.classList.add('on'); clearTimeout(hideT); if(!v.paused) hideT = setTimeout(()=>ctl.classList.remove('on'), 2800); };
+  const spinOn = ()=>{ clearTimeout(spinT); spinT = setTimeout(()=>spin.classList.add('on'), 350); };
+  const spinOff = ()=>{ clearTimeout(spinT); spin.classList.remove('on'); };
+  v.addEventListener('waiting', spinOn); v.addEventListener('seeking', spinOn); v.addEventListener('loadstart', spinOn);
+  ['playing','canplay','seeked','loadeddata'].forEach(e=> v.addEventListener(e, ()=>{ if(v.readyState >= 3) spinOff(); }));
+  v.addEventListener('timeupdate', ()=>{ if(!drag && v.duration){ seek.value = Math.round(v.currentTime / v.duration * 1000); } cur.textContent = fmt(v.currentTime); if(!v.paused && v.readyState >= 3) spinOff(); });
+  v.addEventListener('loadedmetadata', ()=>{ dur.textContent = fmt(v.duration); seek.value = 0; cur.textContent = '0:00'; });
+  v.addEventListener('durationchange', ()=>{ dur.textContent = fmt(v.duration); });
+  v.addEventListener('play', ()=>{ icons(); show(); }); v.addEventListener('pause', ()=>{ icons(); ctl.classList.add('on'); clearTimeout(hideT); });
+  v.addEventListener('volumechange', icons);
+  v.addEventListener('ended', ()=>{ icons(); ctl.classList.add('on'); spinOff(); });
+  center.onclick = e=>{ e.stopPropagation(); v.paused ? v.play().catch(()=>{}) : v.pause(); show(); };
+  mute.onclick = e=>{ e.stopPropagation(); v.muted = !v.muted; if(!v.muted && v.volume === 0) v.volume = 1; show(); };
+  fs.onclick = e=>{ e.stopPropagation(); try{ if(document.fullscreenElement){ document.exitFullscreen(); } else if(wrap.requestFullscreen){ wrap.requestFullscreen(); } else if(v.webkitEnterFullscreen){ v.webkitEnterFullscreen(); } }catch(err){} show(); };
+  seek.oninput = ()=>{ drag = true; if(v.duration){ cur.textContent = fmt(seek.value / 1000 * v.duration); } show(); };
+  seek.onchange = ()=>{ if(v.duration){ v.currentTime = seek.value / 1000 * v.duration; } drag = false; };
+  let lastTap = 0;
+  wrap.addEventListener('click', e=>{
+    if(e.target.closest('.pl-bar,.pl-center,.pl-close')) return;
+    const now = Date.now(), r = wrap.getBoundingClientRect(), x = e.clientX - r.left;
+    if(now - lastTap < 300){ lastTap = 0; if(v.duration){ v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + (x < r.width/2 ? -10 : 10))); } show(); return; }
+    lastTap = now;
+    setTimeout(()=>{ if(lastTap === now){ if(ctl.classList.contains('on') && !v.paused){ ctl.classList.remove('on'); } else show(); } }, 300);
+  });
+  icons();
+})();
 
 /* ---- LIKE ---- */
 document.getElementById('plLikeBtn').addEventListener('click', ()=>{
