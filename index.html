@@ -5463,6 +5463,15 @@ function gzPlayNow(){
   v.oncanplay = go; v.onloadeddata = go;
   const t = setInterval(()=>{ if(!v.paused || ++tries > 12 || !playerScreen.classList.contains('show')) return clearInterval(t); go(); }, 400);
 }
+/* tells the viewer WHY a video does not start (before: it just sat at 0:00) */
+playerVideo.addEventListener('error', ()=>{
+  if(!playerScreen.classList.contains('show') || !playerVideo.getAttribute('src')) return;
+  const c = playerVideo.error && playerVideo.error.code;
+  toast(c===4 ? 'This phone cannot play this video format' : c===3 ? 'The video file could not be decoded' : c===2 ? 'Network problem while loading the video' : 'Video could not be loaded');
+});
+let __plWaitT = null;
+playerVideo.addEventListener('waiting', ()=>{ clearTimeout(__plWaitT); __plWaitT = setTimeout(()=>{ if(playerScreen.classList.contains('show') && playerVideo.readyState < 3) toast('Still loading… big videos can take a little while'); }, 10000); });
+playerVideo.addEventListener('playing', ()=> clearTimeout(__plWaitT));
 function plRenderSave(){
   const b = document.getElementById('plSaveBtn'); if(!b || !currentPlayerItem) return;
   const on = (typeof savedSet !== 'undefined') && !!savedSet['v_' + currentPlayerItem.id];
