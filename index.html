@@ -530,7 +530,7 @@
   .radio-opt .rlabel{font-size:13.5px;font-weight:600;}
   .radio-opt .rsub{font-size:11px;color:var(--text-faint);}
 
-  #playerScreen{position:absolute;inset:0;background:#000;z-index:75;display:none;flex-direction:column;}
+  #playerScreen{position:absolute;inset:0;background:var(--bg,#fff);color:var(--text,#14121f);z-index:75;display:none;flex-direction:column;}
   #playerScreen.show{display:flex;}
   .pl-video-wrap{width:100%;aspect-ratio:16/9;background:#000;position:relative;flex-shrink:0;}
   .pl-video-wrap video{width:100%;height:100%;object-fit:contain;}
@@ -539,7 +539,13 @@
   .pl-info{padding:16px;overflow-y:auto;}
   .pl-title{font-size:15.5px;font-weight:600;margin:0 0 6px;}
   .pl-meta{font-size:12.5px;color:var(--text-faint);margin-bottom:14px;}
-  .pl-actions{display:flex;gap:10px;margin-bottom:14px;}
+  .pl-actions{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .pl-actions::-webkit-scrollbar{display:none;}
+  .pl-action-btn{flex-shrink:0;white-space:nowrap;}
+  .pl-action-btn.saved{color:var(--accent2);}
+  .pl-action-btn.saved svg{stroke:var(--accent2);fill:var(--accent2);}
+  .pl-action-btn.rep{color:#e8590c;}
+  .pl-action-btn.rep svg{stroke:#e8590c;}
   .pl-action-btn{display:flex;align-items:center;gap:6px;background:var(--surface2);border:none;color:var(--text);font-size:13px;font-weight:600;padding:9px 16px;border-radius:20px;}
   .pl-action-btn svg{width:19px;height:19px;stroke:var(--text);fill:none;}
   .pl-action-btn.liked{color:var(--accent);}
@@ -1415,21 +1421,19 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
   </div>
 
   <div id="playerScreen">
-    <div class="pl-video-wrap"><div class="pl-close" id="playerCloseBtn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><video id="playerVideo" controls playsinline disablePictureInPicture disableRemotePlayback controlsList="nodownload noremoteplayback" oncontextmenu="return false"></video><div class="video-watermark"><span class="wm-logo">Z</span><span class="wm-text">Gupzy</span></div></div>
+    <div class="pl-video-wrap"><div class="pl-close" id="playerCloseBtn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><video id="playerVideo" controls autoplay preload="auto" playsinline disablePictureInPicture disableRemotePlayback controlsList="nodownload noremoteplayback" oncontextmenu="return false"></video><div class="video-watermark"><span class="wm-logo">Z</span><span class="wm-text">Gupzy</span></div></div>
     <div class="pl-info">
       <p class="pl-title" id="plTitle"></p>
       <p class="pl-meta" id="plMeta"></p>
       <div class="pl-actions">
         <button class="pl-action-btn" id="plLikeBtn"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M14 9V5a3 3 0 0 0-6 0v4H4l1.5 9A2 2 0 0 0 7.47 20H16a2 2 0 0 0 2-1.7L19.5 9H14z" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="plLikeCount">0</span></button>
         <button class="pl-action-btn" id="plCommentBtn"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5H8l-5 2 2-5v-5.5A8.38 8.38 0 0 1 12.5 3 8.38 8.38 0 0 1 21 11.5z" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="plCommentCount">0</span></button>
-        <button class="pl-action-btn" id="plShareBtn"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h11l4-9V4a1 1 0 0 0-1-1H9.7a2 2 0 0 0-2 1.6L6 12H4z" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button>
+        <button class="pl-action-btn" id="plShareBtn"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h11l4-9V4a1 1 0 0 0-1-1H9.7a2 2 0 0 0-2 1.6L6 12H4z" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Share</span></button>
+        <button class="pl-action-btn" id="plSaveBtn"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Save</span></button>
+        <button class="pl-action-btn rep" id="plReportBtn"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" stroke-linecap="round" stroke-linejoin="round"/><line x1="4" y1="22" x2="4" y2="3" stroke-linecap="round"/></svg><span>Report</span></button>
       </div>
       <div class="pl-ch-row" style="cursor:pointer;" id="plChRowClickable"><div class="avatar" id="plChAvatar"></div><div class="pl-ch-name" id="plChName"></div><button class="join-btn-small" id="plJoinBtn">Follow</button></div>
       <p class="pl-desc" id="plDesc"></p>
-      <div id="plReportBtn" style="display:flex;align-items:center;gap:8px;color:#ff8a65;font-size:13px;font-weight:600;cursor:pointer;padding:10px 0;">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff8a65" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="3"/></svg>
-        Report this video
-      </div>
       <div class="section-title" style="padding-left:0;">Related videos</div>
       <div id="relatedVideosContainer"></div>
     </div>
@@ -5442,6 +5446,23 @@ const playerScreen = document.getElementById('playerScreen');
 const playerVideo = document.getElementById('playerVideo');
 let currentPlayerItem = null;
 
+/* starts at once, like Reels: with sound first, silent if the browser refuses (the volume button is on the player) */
+function gzPlayNow(){
+  const v = playerVideo; let tries = 0;
+  const go = ()=>{
+    if(!playerScreen.classList.contains('show') || !v.paused) return;
+    const pr = v.play();
+    if(pr && pr.catch) pr.catch(()=>{ if(!v.muted){ v.muted = true; v.play().catch(()=>{}); } });
+  };
+  go();
+  v.oncanplay = go; v.onloadeddata = go;
+  const t = setInterval(()=>{ if(!v.paused || ++tries > 12 || !playerScreen.classList.contains('show')) return clearInterval(t); go(); }, 400);
+}
+function plRenderSave(){
+  const b = document.getElementById('plSaveBtn'); if(!b || !currentPlayerItem) return;
+  const on = (typeof savedSet !== 'undefined') && !!savedSet['v_' + currentPlayerItem.id];
+  b.classList.toggle('saved', on); b.querySelector('span').textContent = on ? 'Saved' : 'Save';
+}
 function openPlayer(item){
   if(!item) return;
   if(item.underReview){ toast('This video is under review — it cannot be played yet (security)'); return; }
@@ -5456,9 +5477,13 @@ function openPlayer(item){
   av.innerHTML = item.channelLogo ? `<img src="${item.channelLogo}">` : initials(item.channelName);
   av.classList.remove('has-badge');
   applyChannelBadgeToAvatar(item.channelId, av);
+  playerVideo.poster = item.thumbURL ? (item.thumbURL.includes('/image/upload/') ? item.thumbURL.replace('/image/upload/','/image/upload/f_jpg,q_auto,w_720/') : item.thumbURL) : BLANK_POSTER;
+  playerVideo.muted = false;
   playerVideo.src = optimizedVideoUrl(item.videoURL);
-  playerVideo.play().catch(()=>{});
+  playerVideo.load();
   playerScreen.classList.add('show');
+  gzPlayNow();
+  plRenderSave();
   const joinBtn = document.getElementById('plJoinBtn');
   joinBtn.onclick = ()=> { if(!requireAuth()) return; toggleSubscribe(item.channelId, item.channelName, item.channelLogo, joinBtn); };
   registerView(item.id);
@@ -5691,6 +5716,18 @@ document.getElementById('plLikeBtn').addEventListener('click', ()=>{
       countEl.textContent = Math.max(0, prev + (synced === was ? 0 : (synced ? 1 : -1)));
       toast('Like failed: ' + (err && err.message || err));
     });
+});
+
+/* ---- SAVE (videos are saved with id v_<videoId>) ---- */
+document.getElementById('plSaveBtn').addEventListener('click', async ()=>{
+  if(!currentPlayerItem || !requireAuth()) return;
+  const id = 'v_' + currentPlayerItem.id, was = !!savedSet[id];
+  savedSet[id] = was ? 0 : 1; plRenderSave(); toast(was ? 'Removed from saved' : 'Video saved');
+  const ref = db.collection('saves').doc(currentUser.uid + '_' + id);
+  try{
+    if(was) await ref.delete(); else await ref.set({ uid:currentUser.uid, postId:id, createdAt:firebase.firestore.FieldValue.serverTimestamp() });
+    document.dispatchEvent(new Event('ig:saved'));
+  }catch(e){ savedSet[id] = was ? 1 : 0; plRenderSave(); toast('Save failed: ' + e.message); }
 });
 
 /* ---- SHARE ---- */
@@ -9613,8 +9650,12 @@ async function loadSaved(){
   SC.innerHTML='<div class="empty-state">Loading…</div>';
   try{const s=await db.collection('saves').where('uid','==',me()).limit(90).get();
     const ids=s.docs.sort((a,b)=>ts(b.data().createdAt)-ts(a.data().createdAt)).map(d=>d.data().postId);
-    const ds=await Promise.all(ids.map(id=>db.collection('posts').doc(id).get().catch(()=>null)));
-    SC.innerHTML=gridHTML(ds.filter(d=>d&&d.exists).map(d=>Object.assign({id:d.id},d.data())),'No saved posts.<br>Tap the bookmark icon on a post to save it.');
+    const vIds=ids.filter(i=>/^v_/.test(i)), pIds=ids.filter(i=>!/^v_/.test(i));
+    const ds=await Promise.all(pIds.map(id=>db.collection('posts').doc(id).get().catch(()=>null)));
+    const vs=(await Promise.all(vIds.map(i=>db.collection('videos').doc(i.slice(2)).get().catch(()=>null)))).filter(d=>d&&d.exists).map(d=>Object.assign({id:d.id},d.data())).filter(v=>!v.status||v.status==='approved');
+    SC.innerHTML=gridHTML(ds.filter(d=>d&&d.exists).map(d=>Object.assign({id:d.id},d.data())),vs.length?'':'No saved posts.<br>Tap the bookmark icon on a post to save it.')
+      +(vs.length?'<div style="font-weight:800;padding:12px 4px 6px">Saved videos</div><div id="svVids">'+vs.map((v,i)=>'<div class="video-card" data-svi="'+i+'" style="cursor:pointer"><div class="thumb-wrap">'+(v.thumbURL?'<img class="thumb" src="'+esc(v.thumbURL)+'">':'<div class="thumb" style="background:#ddd"></div>')+'</div><div class="video-info"><div class="meta"><p class="title">'+esc(v.title||'')+'</p><div class="sub">'+esc(v.channelName||'')+'</div></div></div></div>').join('')+'</div>':'');
+    const sv=$('svVids'); if(sv) sv.onclick=e=>{ const c=e.target.closest('[data-svi]'); if(c) openPlayer(vs[+c.dataset.svi]); };
   }catch(e){SC.innerHTML='<div class="empty-state">'+esc(e.message)+'</div>';}
 }
 document.addEventListener('ig:saved',()=>{if(pfActiveTab==='saved')loadSaved();});
