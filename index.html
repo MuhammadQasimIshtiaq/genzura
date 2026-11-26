@@ -1796,7 +1796,7 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
         var c=colOf(d.ref); if(!c) return d;
         var x=d.data(); if(!x) return d;
         var s=x.status; if(s!=='pending'&&s!=='rejected'&&s!=='suspended') return d;
-        if(window.__isAdminUser===true) return d;
+        if(window.__gzAdminApp===true) return d;   /* only the Admin app sees everything; on the public site the admin sees pending items as "under review" too */
         if(s!=='pending') return null;
         var u=uidNow(); if(!u||(c==='videos'?x.channelId!==u:x.uid!==u)) return null;
         var y=Object.assign({},x); y.underReview=true;

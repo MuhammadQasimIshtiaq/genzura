@@ -19,7 +19,7 @@ button{background:#6c5ce7;border:0;font-weight:700;cursor:pointer}button.g{backg
 <button id="go">Sign in</button><button class="g" id="gg">Sign in with Google</button><div id="lerr" class="er"></div></div>
 <div id="app" style="display:none">
 <div class="c"><span id="who" class="m"></span> <button class="g" id="out" style="width:auto;padding:6px 12px;float:right">Sign out</button>
-<div id="sum" class="t" style="margin-top:6px"></div></div>
+<div id="sum" class="t" style="margin-top:6px"></div><div class="m" style="margin-top:6px">At the same time: <input id="par" type="number" min="1" max="8" style="width:70px;display:inline-block;padding:6px"> (lower it if the PC gets slow)</div></div>
 <div id="list"></div></div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
@@ -306,13 +306,23 @@ async function processOne(d){
   else await worker('/cld/delete',{url:orig});
   setS(id,{msg:'Done. '+Math.round(file.size/1048576)+' MB → '+Math.round(pr.file.size/1048576)+' MB, original deleted',done:true,pct:null});
 }
-async function pump(){
-  if(busy) return; const d=pending().find(x=>!(state[x.id]&&state[x.id].err)); if(!d) return;
-  busy=true; try{ if(navigator.wakeLock) wl=await navigator.wakeLock.request('screen'); }catch(e){}
-  try{ await processOne(d); }catch(e){ console.warn(e); setS(d.id,{err:(e&&e.message)||'error',pct:null}); }
-  try{ if(wl) wl.release(); }catch(e){}
-  busy=false; pump();
+/* several videos are compressed AT THE SAME TIME (how many: the number box, saved on this device) */
+let maxPar = 5; try{ maxPar = Math.max(1, Math.min(8, +localStorage.getItem('gzcPar') || 5)); }catch(e){}
+const running = new Set();
+function runOne(d){
+  running.add(d.id); busy = true; setS(d.id,{run:1});
+  if(!wl && navigator.wakeLock){ try{ navigator.wakeLock.request('screen').then(x=>{ wl=x; if(!running.size){ try{ x.release(); }catch(e){} wl=null; } }).catch(()=>{}); }catch(e){} }
+  processOne(d).catch(e=>{ console.warn(e); setS(d.id,{err:(e&&e.message)||'error',pct:null}); }).then(()=>{
+    running.delete(d.id); setS(d.id,{run:0}); busy = running.size > 0;
+    if(!running.size && wl){ try{ wl.release(); }catch(e){} wl = null; }
+    pump();
+  });
 }
+function pump(){
+  const todo = pending().filter(x=>{ const s = state[x.id]||{}; return !running.has(x.id) && !s.err; });
+  for(const d of todo){ if(running.size >= maxPar) break; runOne(d); }
+}
+function setPar(n){ maxPar = Math.max(1, Math.min(8, +n || 1)); try{ localStorage.setItem('gzcPar', String(maxPar)); }catch(e){} pump(); }
 window.addEventListener('beforeunload',e=>{ if(busy){ e.preventDefault(); e.returnValue=''; } });
 function start(){
   if(unsub) unsub();
@@ -321,6 +331,7 @@ function start(){
     render(); pump();
   },e=>{ $('sum').textContent='Could not read videos: '+e.message; });
 }
+$('par').value=maxPar; $('par').onchange=()=>{ setPar($('par').value); $('par').value=maxPar; };
 auth.onAuthStateChanged(u=>{
   currentUser=u;
   if(u&&u.uid===ADMIN_UID){ $('login').style.display='none'; $('app').style.display='block'; $('who').textContent=u.email||'Admin'; start(); }
