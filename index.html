@@ -5497,7 +5497,18 @@ function gzPlayNow(){
 playerVideo.addEventListener('error', ()=>{
   if(!playerScreen.classList.contains('show') || !playerVideo.getAttribute('src')) return;
   const c = playerVideo.error && playerVideo.error.code;
-  toast(c===4 ? 'This phone cannot play this video format' : c===3 ? 'The video file could not be decoded' : c===2 ? 'Network problem while loading the video' : 'Video could not be loaded');
+  const src = playerVideo.currentSrc || playerVideo.getAttribute('src');
+  toast(c===3 ? 'The video file could not be decoded' : c===2 ? 'Network problem while loading the video' : 'Checking why this video does not play…');
+  /* look at the file itself: missing / blocked / really a format the phone cannot play */
+  fetch(src, { headers:{ Range:'bytes=0-1' } }).then(r=>{
+    const ct = r.headers.get('content-type') || '?';
+    console.warn('video probe', r.status, ct, playerVideo.error && playerVideo.error.message);
+    if(!playerScreen.classList.contains('show')) return;
+    if(r.status === 404 || r.status === 410) toast('This video file is missing on the server (it may have been replaced). Please tell the uploader.');
+    else if(r.status === 401 || r.status === 403) toast('This video is blocked on the server (' + r.status + ').');
+    else if(r.status >= 500) toast('Video server error (' + r.status + '). Try again in a minute.');
+    else toast('This phone cannot play this video format (' + ct.replace('video/','') + ')');
+  }).catch(()=>{ if(playerScreen.classList.contains('show')) toast('Could not reach the video server. Check your internet.'); });
 });
 let __plWaitT = null;
 playerVideo.addEventListener('waiting', ()=>{ clearTimeout(__plWaitT); __plWaitT = setTimeout(()=>{ if(playerScreen.classList.contains('show') && playerVideo.readyState < 3) toast('Still loading… big videos can take a little while'); }, 10000); });
