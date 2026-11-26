@@ -19,6 +19,16 @@ jobs:
           node-version: 20
       - name: Install
         run: cd tools/compress && npm install --no-audit --no-fund
+      - name: Cache AI models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/gz-hf
+          key: gz-ai-models-v1
+      - name: AI safety check of pending videos and posts
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node tools/compress/ai.mjs
       - name: Convert approved videos
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
