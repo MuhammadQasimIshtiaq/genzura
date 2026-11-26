@@ -15110,7 +15110,7 @@ function render(){
   var sig=[name,handle,bio,followers,following,posts,likes,pct,coins,joinedS,c.gender,c.country,c.age,av.innerHTML.length,av.style.background].join('|');
   if(sig===lastSig) return; lastSig=sig;
   var flw=parseInt(c.subscriberCount)||0;
-  var h='<div class="fl-top"><h1>Profile</h1><button id="flGrid" aria-label="Menu">'+I.grid+'</button></div>';
+  var h='<div class="fl-top"><h1>Profile</h1><button id="flGrid" aria-label="Create"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>';
   if(pct<100) h+='<div class="fl-banner" id="flBan"><span>Complete profile · '+pct+'%</span><span>›</span></div>';
   h+='<div class="fl-row"><div class="fl-av"><div class="avatar-big pf-avatar" style="'+esc(av.getAttribute('style')||'')+'">'+av.innerHTML+'</div><i id="flPic">🖼</i></div>'
    +'<div class="fl-stats"><div><b>'+esc(posts)+'</b><span>Posts</span></div><div><b>'+esc(followers)+'</b><span>Followers</span></div><div><b>'+esc(following)+'</b><span>Following</span></div><div><b>'+esc(likes)+'</b><span>Likes</span></div></div></div>';
@@ -15133,7 +15133,8 @@ box.addEventListener('click',function(e){
   if(a==='flBan'){ window.flMore&&window.flMore.openComp(); }
   else if(a==='edit'||a==='flPic'){ try{openEditChannel()}catch(x){} }
   else if(a==='analytics'){ try{openATStudioApp('')}catch(x){} }
-  else if(a==='more'||a==='flGrid'){ openMenu(); }
+  else if(a==='flGrid'){ var pb=$('plusBtn'); if(pb) pb.click(); }
+  else if(a==='more'){ openMenu(); }
   else if(a==='boost'){ window.flBoost?window.flBoost.open():soon('Boost'); }
   else if(a==='share'){ var b=$('shareChannelBtn'); if(b) b.click(); }
 });
