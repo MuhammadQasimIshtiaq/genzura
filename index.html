@@ -5589,6 +5589,8 @@ function openPlayer(item){
     document.getElementById('plCommentCount').textContent = snap.size;
   }).catch(()=>{});
 
+  /* a new video was picked: start the whole page fresh from the top (old list position must not carry over) */
+  try{ const inf = playerScreen.querySelector('.pl-info'); if(inf) inf.scrollTop = 0; playerScreen.scrollTop = 0; }catch(e){}
   renderRelatedVideos(item);
 }
 document.getElementById('plChRowClickable').addEventListener('click', (e)=>{
@@ -5611,7 +5613,7 @@ async function gzRelatedLongList(item){
 function gzDurTxt(sec){ sec = Math.max(0, Math.floor(sec||0)); if(!sec) return ''; const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h ? h+':'+String(m).padStart(2,'0') : m)+':'+String(x).padStart(2,'0'); }
 async function renderRelatedVideos(item){
   const c = document.getElementById('relatedVideosContainer');
-  c.innerHTML = '';
+  c.innerHTML = '<div class="empty-state" style="min-height:60vh">Loading...</div>';
   const longs = (await gzRelatedLongList(item)).slice(0, 20);
   if(!currentPlayerItem || currentPlayerItem.id !== item.id) return;   /* the viewer already moved on */
   const shorts = shortsData.filter(v=> v.id !== item.id && v.thumbURL !== undefined && !v.underReview).slice(0, 12);
