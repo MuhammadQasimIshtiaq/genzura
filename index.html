@@ -5394,7 +5394,12 @@ async function runBackgroundUpload(job){
     /* compress in the background from the first second */
     /* compressing is done later by the admin's Compress page; here only the original goes up */
     let reviewDone = false;
-    const needAdmin = job.file.size > (isLong ? 100 : 30) * 1048576;
+    /* phones cannot play some codecs (AV1, HEVC, VP9 inside mp4): those are converted by the admin Compress step whatever their size */
+    const risky = await (async ()=>{ try{
+      const n = job.file.size, parts = [job.file.slice(0, Math.min(n, 1048576))]; if(n > 1048576) parts.push(job.file.slice(Math.max(0, n - 6291456)));
+      for(const pt of parts){ const t = new TextDecoder('latin1').decode(new Uint8Array(await pt.arrayBuffer())); if(/hvc1|hev1|av01|vp09|dvh1|dvhe/.test(t)) return true; }
+    }catch(e){} return false; })();
+    const needAdmin = risky || job.file.size > (isLong ? 100 : 30) * 1048576;
     const compP = Promise.resolve({ file:job.file, compressed:false, ext:origExt });
     /* 1) the original goes up first = the copy the admin reviews */
     let reviewURL = '', thumbURL = null; const provider = isLong ? 'b2' : 'cloudinary';
@@ -5410,7 +5415,7 @@ async function runBackgroundUpload(job){
     /* 2) the admin sees it now */
     docRef = await db.collection('videos').add({
       title: 'New ' + (job.kind==='short' ? 'short' : 'video'), desc: '', category: (currentChannel && currentChannel.category) || '', visibility: 'Public', kind: job.kind,
-      thumbURL, videoURL: reviewURL, provider, reviewCopy: needAdmin,
+      thumbURL, videoURL: reviewURL, provider, reviewCopy: needAdmin, forceTranscode: risky,
       channelId: uid, channelName: currentChannel.name, channelLogo: currentChannel.logoURL || null,
       views: 0, dur: job.dur || 0, status: 'pending', detailsDone: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
