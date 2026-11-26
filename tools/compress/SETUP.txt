@@ -1,0 +1,14 @@
+GUPZY - FREE VIDEO CONVERTER (runs on GitHub, your PC can stay off)
+
+What it does: every 20 minutes GitHub looks for approved long videos on Backblaze,
+converts them to a small mp4 that every phone can play (H.264 / AAC, 720p, fast start),
+uploads the new file, switches the video to it and deletes the big original.
+
+One-time setup (all free):
+1. Firebase console > Project settings > Service accounts > "Generate new private key". A .json file downloads.
+2. Backblaze > Application Keys > Add a new key: bucket gupzyvideos, "Read and Write". Keep the keyID and the applicationKey.
+3. GitHub > your repo genzura > Settings > Secrets and variables > Actions > New repository secret. Add three secrets:
+     FIREBASE_SERVICE_ACCOUNT  = the whole text of the .json file
+     B2_KEY_ID                 = the keyID
+     B2_APP_KEY                = the applicationKey
+4. GitHub > Actions > "Convert videos" > Run workflow (to test right now).

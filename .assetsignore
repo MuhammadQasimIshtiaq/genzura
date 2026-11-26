@@ -10,3 +10,5 @@ firestore.rules
 *_SETUP.txt
 .wrangler
 netlify-redirects.txt.bak
+tools
+.github

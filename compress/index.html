@@ -257,7 +257,7 @@ async function uploadToB2(file, onPct, extHint, preInit, ctl){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let items={}, state={}, busy=false, unsub=null, wl=null;
-function pending(){ return Object.values(items).filter(d=>d.status!=='pending'&&d.status!=='rejected'&&d.status!=='suspended'&&!(state[d.id]&&state[d.id].done)); }
+function pending(){ return Object.values(items).filter(d=>d.status!=='pending'&&d.status!=='rejected'&&d.status!=='suspended'&&!(state[d.id]&&state[d.id].done)&&!(d.transcodeLock&&!running.has(d.id)&&Date.now()-Number(d.transcodeLock)<14400000)); }
 function render(){
   const all=Object.values(items), ready=pending();
   const waitRev=all.filter(d=>d.status==='pending').length;
@@ -298,12 +298,12 @@ async function processOne(d){
   const file=await download(orig,id);
   setS(id,{msg:'Compressing 0%',pct:0});
   const pr=await smartCompressVideo(file, d.kind==='long'?'long':'upload', p=>setS(id,{msg:'Compressing '+Math.round(p)+'%',pct:Math.round(p)}), {force:!!d.forceTranscode});
-  if(!pr.compressed){ await db.collection('videos').doc(id).update({reviewCopy:false}); setS(id,{msg:'Already small, kept as it is',done:true,pct:null}); return; }
+  if(!pr.compressed){ await db.collection('videos').doc(id).update({reviewCopy:false,transcodeLock:firebase.firestore.FieldValue.delete()}); setS(id,{msg:'Already small, kept as it is',done:true,pct:null}); return; }
   setS(id,{msg:'Uploading compressed copy 0%',pct:0});
   const sp=p=>setS(id,{msg:'Uploading compressed copy '+p+'%',pct:p});
   let url, upd;
-  if(isB2){ url=await uploadToB2(pr.file,sp,'webm'); upd={videoURL:url,reviewCopy:false}; }
-  else{ url=await cldUpload(pr.file,'video_'+d.channelId+'_'+Date.now()+'c',sp); upd={videoURL:url,reviewCopy:false}; if(url.includes('/video/upload/')) upd.thumbURL=url.replace('/video/upload/','/video/upload/so_1,f_jpg,q_auto,w_540/').replace(/\.[a-z0-9]+(\?.*)?$/i,'.jpg'); }
+  if(isB2){ url=await uploadToB2(pr.file,sp,'webm'); upd={videoURL:url,reviewCopy:false,transcodeLock:firebase.firestore.FieldValue.delete()}; }
+  else{ url=await cldUpload(pr.file,'video_'+d.channelId+'_'+Date.now()+'c',sp); upd={videoURL:url,reviewCopy:false,transcodeLock:firebase.firestore.FieldValue.delete()}; if(url.includes('/video/upload/')) upd.thumbURL=url.replace('/video/upload/','/video/upload/so_1,f_jpg,q_auto,w_540/').replace(/\.[a-z0-9]+(\?.*)?$/i,'.jpg'); }
   await db.collection('videos').doc(id).update(upd);
   if(isB2){ const m=String(orig).match(/\/v\/(.+)$/); if(m) await worker('/b2/delete',{key:'v/'+m[1]}); }
   else await worker('/cld/delete',{url:orig});
@@ -315,7 +315,7 @@ const running = new Set();
 function runOne(d){
   running.add(d.id); busy = true; setS(d.id,{run:1});
   if(!wl && navigator.wakeLock){ try{ navigator.wakeLock.request('screen').then(x=>{ wl=x; if(!running.size){ try{ x.release(); }catch(e){} wl=null; } }).catch(()=>{}); }catch(e){} }
-  processOne(d).catch(e=>{ console.warn(e); setS(d.id,{err:(e&&e.message)||'error',pct:null}); }).then(()=>{
+  db.collection('videos').doc(d.id).update({transcodeLock:Date.now()}).catch(()=>{}).then(()=>processOne(d)).catch(e=>{ console.warn(e); setS(d.id,{err:(e&&e.message)||'error',pct:null}); try{ db.collection('videos').doc(d.id).update({transcodeLock:firebase.firestore.FieldValue.delete()}); }catch(x){} }).then(()=>{
     running.delete(d.id); setS(d.id,{run:0}); busy = running.size > 0;
     if(!running.size && wl){ try{ wl.release(); }catch(e){} wl = null; }
     pump();
