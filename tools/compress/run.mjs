@@ -51,7 +51,7 @@ for (const doc of todo) {
   console.log(`\n== ${doc.id} "${v.title || ''}" (${oldKey})`);
   try {
     await doc.ref.update({ transcodeLock: Date.now() });
-    const r = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: oldKey }));
+    const r = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey }));
     await pipeline(r.Body, fs.createWriteStream(inP));
     const info = probe(inP), mf = moovFirst(inP), d = decide(info, kind, mf);
     console.log(`  ${(info.size / 1048576).toFixed(0)} MB, ${Math.round(info.dur)} s, ${info.vcodec}/${info.acodec}, ${info.w}x${info.h}, ~${Math.round(info.bps / 1000)} kbps -> ${d.needs ? 'convert (' + d.why.join(', ') + ')' : 'already fine'}`);
@@ -63,9 +63,9 @@ for (const doc of todo) {
     if (!outSize) throw new Error('empty output');
     const base = oldKey.replace(/\.[^./]+$/, '').replace(/-t$/, '');
     const newKey = base + '-t.mp4';
-    await new Upload({ client: s3, queueSize: 3, partSize: 16 * 1048576, params: { Bucket: BUCKET, Key: newKey, Body: fs.createReadStream(outP), ContentType: 'video/mp4' } }).done();
+    await new Upload({ client: s3, queueSize: 3, partSize: 16 * 1048576, params: { Bucket: BUCKET, Key: 'v/' + newKey, Body: fs.createReadStream(outP), ContentType: 'video/mp4' } }).done();
     await doc.ref.update({ ...patch, videoURL: PUBLIC_BASE + newKey.split('/').map(encodeURIComponent).join('/'), reviewCopy: false });
-    if (newKey !== oldKey) { try { await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: oldKey })); } catch (e) { console.warn('  could not delete the original:', e.message); } }
+    if (newKey !== oldKey) { try { await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey })); } catch (e) { console.warn('  could not delete the original:', e.message); } }
     console.log(`  done: ${(info.size / 1048576).toFixed(0)} MB -> ${(outSize / 1048576).toFixed(0)} MB`);
     done++;
   } catch (e) {
