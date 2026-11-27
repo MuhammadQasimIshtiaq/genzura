@@ -405,15 +405,14 @@ auth.getRedirectResult().catch(err=>{ if(err && err.code !== 'auth/no-current-us
 
 /* ---------- state + data ---------- */
 let currentUser = null, currentChannel = null;
-const S = { tab:'dash', at:'overview', loaded:false, vids:[], posts:[], pa:null, ct:'posts', subs:[], refs:[], live:null, app:null, viewDays:null, viewTotal7:0, cf:{ type:'all', vis:'all', sort:'date' }, cm:null, earn:null, wd:[] };
+const S = { tab:'dash', at:'overview', loaded:false, vids:[], posts:[], pa:null, ct:'posts', subs:[], refs:[], app:null, viewDays:null, viewTotal7:0, cf:{ type:'all', vis:'all', sort:'date' }, cm:null, earn:null, wd:[] };
 
 async function load(){
   const uid = currentUser.uid;
-  const [vs, ss, rs, lv, ap, ps] = await Promise.all([
+  const [vs, ss, rs, ap, ps] = await Promise.all([
     db.collection('videos').where('channelId','==',uid).get(),
     db.collection('subscriptions').where('channelId','==',uid).get(),
     db.collection('referrals').where('referrerUid','==',uid).get().catch(()=>null),
-    db.collection('live_streams').doc(uid).get().catch(()=>null),
     db.collection('monetization_applications').doc(uid).get().catch(()=>null),
     db.collection('posts').where('uid','==',uid).get().catch(()=>null)
   ]);
@@ -422,7 +421,6 @@ async function load(){
   S.vids = vs.docs.map(d => Object.assign({ id:d.id }, d.data())).sort((a,b)=> ms(b.createdAt) - ms(a.createdAt));
   S.subs = ss.docs.map(d => d.data());
   S.refs = rs ? rs.docs.map(d => d.data()) : [];
-  S.live = (lv && lv.exists) ? lv.data() : null;
   S.app  = (ap && ap.exists) ? ap.data() : null;
   S.loaded = true;
   snapshot(); autoMonetize();
@@ -623,9 +621,8 @@ function dash(){
 }
 function content(){
   const ct=S.ct;
-  let h='<div class="st-tabs">'+[['posts','Posts'],['reels','Reels'],['live','Live']].map(x=>'<button data-ct="'+x[0]+'" class="'+(ct===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</div>';
+  let h='<div class="st-tabs">'+[['posts','Posts'],['reels','Reels']].map(x=>'<button data-ct="'+x[0]+'" class="'+(ct===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</div>';
   if(ct==='reels') return h+soon('&#127910;','Reels','Reels management and analytics are on the way. You will be able to see how every reel performs right here.');
-  if(ct==='live') return h+soon('&#128308;','Live','Live stream management and analytics are on the way.');
   const row=v=>'<div class="st-vrow" data-open="'+v.id+'" style="cursor:pointer">'+pthumb(v)+'<div class="st-vt"><b>'+E(ptitle(v))+'</b><span>&#128077; '+nf(v.likesCount)+' &nbsp; &#128172; '+nf(v.commentsCount)+'</span><br><span>'+ago(v.createdAt)+(v.isVid?'<i class="st-badge">Video</i>':'')+'</span></div><button class="st-dots" data-menu="'+v.id+'">&#8942;</button></div>';
   h+='<h2>Posts <span class="st-badge">'+S.posts.length+'</span></h2><div class="st-card">'+(S.posts.length?S.posts.map(row).join(''):'<div class="st-empty">No posts yet</div>')+'</div>';
   return h;

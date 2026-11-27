@@ -1008,7 +1008,7 @@ const AI_FACTS = [
   "HOW TO ANSWER ABOUT GUPZY: use only the facts above, keep the answer short and practical, mention the menu path when you know it, and for billing, account, safety or legal problems give the support email support@gupzy.com. Never promise future features or dates."
 ].join("\n");
 const AI_SYSTEM = [
-  "You are Gupzy AI, the friendly assistant inside Gupzy (gupzy.com), a social video app with reels, posts, stories, chats, calls and live streaming.",
+  "You are Gupzy AI, the friendly assistant inside Gupzy (gupzy.com), a social video app with reels, posts, stories, chats and calls.",
   "Reply in the same language and style as the user: Roman Urdu, Urdu, Hindi or English. Keep answers short, warm and clear (a few sentences).",
   "You know about Gupzy: creators make a channel and upload reels, long videos and posts; every new video and post is reviewed before it goes public; there are report and block buttons; the minimum age is 16; accounts can be deleted inside the app.",
   "If something about Gupzy is not in the GUPZY FACTS below, say you are not sure and suggest support@gupzy.com. Never invent features, prices or policies.",
@@ -1564,7 +1564,7 @@ async function b2Handle2(request, env, path) {
   return b2J(404, { error: "unknown route" });
 }
 
-export default {
+const FZ_MAIN = {
   async fetch(request, env, ctx) {
     const p = new URL(request.url).pathname.replace(/\/+$/, "");
     if (request.method !== "OPTIONS" && p !== "/sitemap-videos.xml" && (await fzFrozen(env))) {
@@ -1584,3 +1584,39 @@ export default {
     return BASE_HANDLER.scheduled(event, env, ctx);
   },
 };
+
+/* ================= CORS lock =================
+   Every route above answers "Access-Control-Allow-Origin: *". This one wrapper replaces it, for every route, with the
+   caller's own origin IF it is one of ours (gupzy.com, any *.gupzy.com subdomain, the old Netlify/workers.dev links, localhost),
+   otherwise with https://gupzy.com, so other websites can no longer call the API from a browser.
+   Exception: GET /v/<key> (video playback) stays open, because players/embeds need it.
+   Extra origins can be added without a code change: env ALLOWED_ORIGIN = "https://a.com,https://b.com". */
+const FZ_ORIGINS = ["https://gupzy.com", "https://www.gupzy.com", "https://genzura.netlify.app",
+  "https://genzura.muhammadqasimishtiaq0604.workers.dev", "https://localhost", "http://localhost"];
+function fzOriginOk(o, env) {
+  if (!o) return false;
+  if (FZ_ORIGINS.indexOf(o) >= 0) return true;
+  if (/^https:\/\/([a-z0-9-]+\.)*gupzy\.com$/i.test(o)) return true;
+  const extra = String((env && env.ALLOWED_ORIGIN) || "").split(",").map((x) => x.trim()).filter(Boolean);
+  return extra.indexOf(o) >= 0;
+}
+function fzCorsFix(request, env, res) {
+  try {
+    const p = new URL(request.url).pathname;
+    if (p.startsWith("/v/")) return res;                                   /* video playback stays open */
+    if (res.headers.get("Access-Control-Allow-Origin") !== "*") return res; /* already specific */
+    const o = request.headers.get("Origin");
+    const r2 = new Response(res.body, res);                                /* mutable copy */
+    r2.headers.set("Access-Control-Allow-Origin", fzOriginOk(o, env) ? o : FZ_ORIGINS[0]);
+    r2.headers.append("Vary", "Origin");
+    return r2;
+  } catch (e) { return res; }
+}
+export default {
+  async fetch(request, env, ctx) {
+    return fzCorsFix(request, env, await FZ_MAIN.fetch(request, env, ctx));
+  },
+  async scheduled(event, env, ctx) {
+    return FZ_MAIN.scheduled(event, env, ctx);
+  },
+};

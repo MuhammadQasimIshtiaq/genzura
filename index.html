@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Gupzy - Watch & Share Videos, Reels and Live Streams</title>
-<meta name="description" content="Gupzy — Watch trending videos and reels, follow your favorite channels, and go live. Upload your own videos and share them with the world.">
-<meta name="keywords" content="Gupzy, video sharing, reels, watch videos, live streaming, upload videos">
+<title>Gupzy - Watch & Share Videos and Reels</title>
+<meta name="description" content="Gupzy — Watch trending videos and reels, and follow your favorite channels. Upload your own videos and share them with the world.">
+<meta name="keywords" content="Gupzy, video sharing, reels, watch videos, upload videos">
 <link rel="canonical" href="https://gupzy.com/">
 <meta name="google-site-verification" content="9iBL1bwwzCQ_qe8ShsldZupSfDzQzO_avfLfX2wC7wg" />
 <meta name="6a97888e-site-verification" content="1c9d92ed3b8fbeec48961c8a2e84c03f">
@@ -14,7 +14,7 @@
 <meta property="og:site_name" content="Gupzy">
 <meta name="application-name" content="Gupzy">
 <meta property="og:title" content="Gupzy - Watch & Share Videos">
-<meta property="og:description" content="Watch trending videos and reels, follow channels, and go live on Gupzy.">
+<meta property="og:description" content="Watch trending videos and reels and follow channels on Gupzy.">
 <meta property="og:image" content="https://gupzy.com/genzura-logo.png">
 <meta property="og:url" content="https://gupzy.com/">
 <meta property="og:type" content="website">
@@ -459,43 +459,11 @@
   #editScreen.show{display:block;}
   #searchScreen{position:absolute;inset:0;background:var(--bg);z-index:70;display:none;flex-direction:column;}
   #searchScreen.show{display:flex;}
-  #goLiveSetupScreen{position:absolute;inset:0;background:var(--bg);z-index:70;overflow-y:auto;display:none;}
   #editChannelScreen{position:absolute;inset:0;background:var(--bg);z-index:79;overflow-y:auto;display:none;}
   #editChannelScreen.show{display:block;}
   #monetizeScreen{position:absolute;inset:0;background:var(--bg);z-index:95;overflow-y:auto;}
   #monetizeScreen.hidden{display:none;}
-  #goLiveSetupScreen.show{display:block;}
-  .golive-option{display:flex;align-items:center;gap:16px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px;cursor:pointer;}
-  .golive-option svg{width:32px;height:32px;stroke:var(--accent2);flex-shrink:0;}
-  .golive-option .glo-label{font-size:15px;font-weight:700;margin-bottom:3px;}
-  .golive-option .glo-sub{font-size:12px;color:var(--text-faint);}
-  #goLiveActiveScreen{position:absolute;inset:0;background:#000;z-index:85;display:none;align-items:center;justify-content:center;}
-  #goLiveActiveScreen.show{display:flex;}
-  #goLivePreviewVideo{width:100%;height:100%;object-fit:contain;}
-  .live-badge{position:absolute;top:16px;left:16px;background:var(--accent);color:#fff;font-weight:800;font-size:13px;padding:5px 12px;border-radius:6px;}
-  .live-viewers{position:absolute;top:16px;right:16px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:5px 12px;border-radius:14px;}
-  #goLiveEndBtn{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;border:none;padding:12px 32px;border-radius:24px;font-weight:700;font-size:14px;}
-  .live-chat-wrap{position:absolute;left:0;right:0;bottom:0;max-height:40%;display:flex;flex-direction:column;z-index:8;pointer-events:none;}
-  #goLiveChatWrap{bottom:96px;}
-  .live-chat-messages{flex:1;overflow-y:auto;padding:6px 70px 6px 12px;display:flex;flex-direction:column;gap:5px;pointer-events:auto;}
-  .live-chat-msg{background:rgba(0,0,0,.45);color:#fff;font-size:12.5px;padding:5px 10px;border-radius:14px;align-self:flex-start;word-break:break-word;max-width:100%;}
   .gz-rep{display:inline-block;margin-left:8px;padding:3px 10px;border:1.5px solid #e5484d;border-radius:14px;font-size:12.5px;font-weight:700;line-height:1.3;color:#e5484d;background:rgba(229,72,77,.10);cursor:pointer;vertical-align:middle;}
-  .gz-rep-live{color:#fff;background:rgba(229,72,77,.75);border-color:#ff6b70;font-size:12px;}
-  .live-chat-msg b{color:#5ec2ff;margin-right:4px;font-weight:700;}
-  .live-chat-input-row{display:flex;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));pointer-events:auto;}
-  .live-chat-input-row input{flex:1;min-width:0;background:rgba(255,255,255,.18);border:none;border-radius:20px;padding:9px 14px;color:#fff;font-size:13px;}
-  .live-chat-input-row input::placeholder{color:rgba(255,255,255,.65);}
-  .live-chat-input-row button{background:var(--accent);color:#fff;border:none;border-radius:50%;width:36px;height:36px;font-weight:700;font-size:15px;flex-shrink:0;}
-  #liveViewScreen{position:absolute;inset:0;background:#000;z-index:85;display:none;align-items:center;justify-content:center;}
-  #liveViewScreen.show{display:flex;}
-  #liveViewVideo{width:100%;height:100%;object-fit:contain;}
-  .live-now-row{display:flex;gap:12px;overflow-x:auto;padding:10px 12px;position:absolute;top:0;left:0;right:0;z-index:5;background:linear-gradient(rgba(0,0,0,.6),transparent);}
-  .live-now-row::-webkit-scrollbar{display:none;}
-  .live-now-chip{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;}
-  .live-now-chip .lnc-avatar{width:52px;height:52px;border-radius:50%;border:2.5px solid var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;overflow:hidden;position:relative;}
-  .live-now-chip .lnc-avatar img{width:100%;height:100%;object-fit:cover;}
-  .live-now-chip .lnc-badge{position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:8px;font-weight:800;padding:1px 5px;border-radius:4px;}
-  .live-now-chip .lnc-name{font-size:10.5px;color:var(--text);max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .earn-status{margin:16px;padding:16px;border-radius:12px;text-align:center;font-weight:700;font-size:15px;}
   .earn-status.eligible{background:rgba(47,191,113,.15);color:var(--green);border:1px solid var(--green);}
   .earn-status.not-eligible{background:var(--surface2);color:var(--text-dim);border:1px solid var(--border);}
@@ -676,7 +644,6 @@
       gap:24px;
     }
     .short-right .sicon svg{width:32px;height:32px;}
-    .live-now-row{position:relative;justify-content:center;background:none;margin-bottom:12px;}
 
     /* Normal (long) video player on desktop: video sized to fit the window height, centered, info scrolls below */
     #playerScreen{overflow-y:auto;align-items:center;}
@@ -1319,8 +1286,8 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
   </div>
 
   <div id="app" class="hidden">
-    <h1 class="sr-only">Gupzy - Watch Videos, Reels &amp; Live Streams</h1>
-    <p class="sr-only">Gupzy is a video sharing platform where you can watch trending videos and reels, follow your favorite channels, upload your own content, and go live. Join Gupzy today and be part of the Gupzy community.</p>
+    <h1 class="sr-only">Gupzy - Watch Videos &amp; Reels</h1>
+    <p class="sr-only">Gupzy is a video sharing platform where you can watch trending videos and reels, follow your favorite channels, and upload your own content. Join Gupzy today and be part of the Gupzy community.</p>
     <header>
       <div class="brand"><img src="genzura-z.png" alt="Gupzy" style="height:30px;width:30px;"><span>Gupzy</span></div>
       <div class="top-icons">
@@ -1331,7 +1298,7 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
     </header>
     <main>
       <div class="view active" id="longView"><div class="lg-top"><b>Videos</b></div><div id="longFeed"></div></div>
-      <div class="view" id="shortsView"><div class="live-now-row hidden" id="liveNowRow"></div><div class="shorts-scroll" id="shortsScroll"></div></div>
+      <div class="view" id="shortsView"><div class="shorts-scroll" id="shortsScroll"></div></div>
       <div class="view" id="joinView">
         <div class="join-header"><h2>Following</h2><p>Channels you follow</p></div>
         <div class="story-tray st-empty" id="storyTray"></div>
@@ -1409,7 +1376,6 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
         <div class="sheet-handle"></div>
         <div class="sheet-item" id="sheetShort"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 9v4l3-2-3-2z" fill="var(--text)" stroke="none"/></svg></div><div class="label">Create Short</div></div>
         <div class="sheet-item" id="sheetStory"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 8v8M8 12h8"/></svg></div><div class="label">Create Story</div></div>
-        <div class="sheet-item sheet-disabled" id="sheetLive" aria-disabled="true"><div class="icon-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="var(--accent)" stroke="none"/></svg></div><div class="label">Go live <span class="soon-tag">Coming soon</span></div></div>
       </div>
     </div>
   </div>
@@ -1663,74 +1629,6 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
       <div style="width:24px;"></div>
     </div>
     <div id="searchResults" style="flex:1;overflow-y:auto;"></div>
-  </div>
-
-  <!-- go live setup screen -->
-  <div id="goLiveSetupScreen">
-    <div class="up-header">
-      <svg class="close-x" id="goLiveCloseBtn" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      <h3>Go Live</h3><div style="width:24px;"></div>
-    </div>
-    <div class="up-body" style="display:flex;flex-direction:column;gap:14px;padding-top:24px;">
-      <div class="golive-option" id="goLiveCameraBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="2" y="6" width="15" height="12" rx="2"/><path d="M17 10l5-3v10l-5-3"/></svg>
-        <div><div class="glo-label">Camera</div><div class="glo-sub">Go live using your front or back camera</div></div>
-      </div>
-      <div class="golive-option" id="goLiveScreenBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-        <div><div class="glo-label">Screen Cast</div><div class="glo-sub">Stream your screen — great for game streaming</div></div>
-      </div>
-      <p style="font-size:11.5px;color:var(--text-faint);text-align:center;margin-top:10px;">Viewers connect directly to you (peer-to-peer). Works best for small audiences (up to ~8-10 viewers at once).</p>
-    </div>
-  </div>
-
-  <!-- go live prep screen — camera/screen preview + title + optional thumbnail, before actually publishing -->
-  <div id="goLivePrepScreen" style="display:none;position:absolute;inset:0;background:#000;z-index:72;">
-    <video id="goLivePrepVideo" autoplay muted playsinline style="width:100%;height:100%;object-fit:contain;"></video>
-    <svg class="close-x" id="goLivePrepCloseBtn" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" style="position:absolute;top:16px;left:16px;z-index:3;stroke:#fff;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-    <div style="position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,.5) 70%, transparent);padding:16px 16px calc(20px + env(safe-area-inset-bottom, 0px));display:flex;flex-direction:column;gap:12px;">
-      <div style="display:flex;gap:12px;align-items:center;">
-        <div id="goLivePrepThumbBtn" style="width:64px;height:64px;border-radius:10px;border:1.5px dashed rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;flex-shrink:0;background-size:cover;background-position:center;overflow:hidden;">
-          <svg id="goLivePrepThumbIcon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" width="24" height="24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-4 4-3-3-5 5"/></svg>
-        </div>
-        <input type="text" id="goLivePrepTitleInput" placeholder="Add a title for your live stream" maxlength="80" autocomplete="off" style="flex:1;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:14px;">
-      </div>
-      <div style="font-size:11.5px;color:rgba(255,255,255,.6);">Thumbnail is optional — tap the square to add one</div>
-      <button id="goLivePrepStartBtn" class="primary-btn" style="width:100%;">Start Live</button>
-    </div>
-  </div>
-
-  <!-- go live active screen (broadcaster) -->
-  <div id="goLiveActiveScreen">
-    <video id="goLivePreviewVideo" autoplay muted playsinline></video>
-    <div class="live-badge">🔴 LIVE</div>
-    <div class="live-viewers" id="goLiveViewerCount">👁 0 watching</div>
-    <div class="live-chat-wrap" id="goLiveChatWrap">
-      <div class="live-chat-messages" id="goLiveChatMessages"></div>
-      <form class="live-chat-input-row" id="goLiveChatForm">
-        <input type="text" id="goLiveChatInput" placeholder="Write something..." maxlength="200" autocomplete="off">
-        <button type="submit">➤</button>
-      </form>
-    </div>
-    <button id="goLiveEndBtn">End live</button>
-  </div>
-
-  <!-- live viewer screen (watching someone else's live) -->
-  <div id="liveViewScreen">
-    <video id="liveViewVideo" autoplay playsinline></video>
-    <div class="pl-close" id="liveViewCloseBtn" style="top:12px;left:12px;"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div>
-    <div class="pl-close" id="liveViewReportBtn" style="top:12px;left:auto;right:12px;font-size:20px;color:#fff;display:flex;align-items:center;justify-content:center;">&#9873;</div>
-    <div class="live-badge">🔴 LIVE</div>
-    <div class="live-viewers" id="liveViewViewerCount">👁 —</div>
-    <div id="liveViewChannelName" style="position:absolute;top:52px;left:16px;color:#fff;font-weight:600;font-size:14px;background:rgba(0,0,0,.5);padding:6px 12px;border-radius:16px;z-index:4;"></div>
-    <div id="liveViewConnecting" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;">Connecting to live stream...</div>
-    <div class="live-chat-wrap" id="liveViewChatWrap">
-      <div class="live-chat-messages" id="liveViewChatMessages"></div>
-      <form class="live-chat-input-row" id="liveViewChatForm">
-        <input type="text" id="liveViewChatInput" placeholder="Write something..." maxlength="200" autocomplete="off">
-        <button type="submit">➤</button>
-      </form>
-    </div>
   </div>
 
   <div id="apkBanner" role="dialog" aria-label="Download the Gupzy app">
@@ -1991,12 +1889,12 @@ function renderPendingUploads(){
   if(!c) return;
   c.innerHTML = pendingUploads.map(p=> p.failed ? `
     <div class="video-card" style="border:1px solid #e5484d;border-radius:12px;padding:10px;">
-      <div class="video-info"><div class="meta"><p class="title">${p.title}</p><div class="sub" style="color:#e5484d">${String(p.status).replace(/[<>&]/g,'')}</div>
+      <div class="video-info"><div class="meta"><p class="title">${escapeHtml(p.title)}</p><div class="sub" style="color:#e5484d">${String(p.status).replace(/[<>&]/g,'')}</div>
       <div style="display:flex;gap:8px;margin-top:8px"><button onclick="gzRetryUpload('${p.id}')" style="padding:7px 14px;border-radius:16px;border:0;background:#4a5cff;color:#fff;font-weight:700">Try again</button><button onclick="gzDismissUpload('${p.id}')" style="padding:7px 14px;border-radius:16px;border:0;background:#8883;font-weight:600">Remove</button></div></div></div>
     </div>` : `
     <div class="video-card" style="opacity:0.6;">
       <div class="thumb-wrap reel-thumb">${p.thumbUrl ? `<img class="thumb" src="${safeUrl(p.thumbUrl)}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(p.title)},${colorFor(p.title+'x')})"></div>`}<div class="duration">${p.status || 'Uploading…'}</div></div>
-      <div class="video-info"><div class="meta"><p class="title">${p.title}</p><div class="sub">${p.status || 'Uploading'}. Keep the app or website open until it finishes uploading.</div></div></div>
+      <div class="video-info"><div class="meta"><p class="title">${escapeHtml(p.title)}</p><div class="sub">${p.status || 'Uploading'}. Keep the app or website open until it finishes uploading.</div></div></div>
     </div>`).join('');
 }
 let pending = { kind:null, file:null, url:null, chosenThumbBlob:null, chosenThumbUrl:null };
@@ -2183,7 +2081,7 @@ function showScreen(id){
   });
 }
 
-/* Gate for actions that require an account (like, comment, follow, upload, go live, profile).
+/* Gate for actions that require an account (like, comment, follow, upload, profile).
    Returns true if already signed in; otherwise shows the sign-in screen and returns false. */
 function requireAuth(){
   if(currentUser) return true;
@@ -2548,7 +2446,7 @@ document.getElementById('ecSaveBtn').addEventListener('click', async ()=>{
     editChannelScreen.classList.remove('show');
     toast('Channel updated!');
 
-    /* sync the new name/logo onto every existing video + any active live stream —
+    /* sync the new name/logo onto every existing video —
        otherwise old uploads keep showing the channel's old identity forever,
        which isn't how YouTube/TikTok behave (they update everywhere instantly) */
     (async ()=>{
@@ -2564,10 +2462,6 @@ document.getElementById('ecSaveBtn').addEventListener('click', async ()=>{
           });
           if(opCount > 0) batches.push(batch);
           for(const b of batches){ await b.commit(); }
-        }
-        const liveDoc = await db.collection('live_streams').doc(currentUser.uid).get();
-        if(liveDoc.exists){
-          await liveDoc.ref.update({ channelName: updateData.name, channelLogo: updateData.logoURL || null });
         }
       }catch(e){ console.error('Channel identity sync failed:', e); }
     })();
@@ -3393,8 +3287,8 @@ function appendShortsBatch(scroll){
         <div class="short-content">
           <div class="short-left">
 
-            <div class="ch"><div class="avatar ch-clickable" data-bduid="${s.channelId||''}" style="background:${colorFor(s.channelName)}">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}" loading="lazy" decoding="async">` : initials(s.channelName)}</div><span class="ch-clickable ch-name-text">${s.channelName}</span><button class="join-mini" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}">Follow</button></div>
-            <div class="desc desc-open">${s.title}</div>
+            <div class="ch"><div class="avatar ch-clickable" data-bduid="${s.channelId||''}" style="background:${colorFor(s.channelName)}">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}" loading="lazy" decoding="async">` : initials(s.channelName)}</div><span class="ch-clickable ch-name-text">${escapeHtml(s.channelName)}</span><button class="join-mini" data-ch="${s.channelId}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}">Follow</button></div>
+            <div class="desc desc-open">${escapeHtml(s.title)}</div>
           </div>
         </div>
       </div>
@@ -4109,9 +4003,9 @@ async function loadYourComments(){
       row.innerHTML = `
         ${v.thumbURL ? `<img class="cr-thumb" src="${safeUrl(v.thumbURL)}">` : `<div class="cr-thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}
         <div class="cr-body">
-          <div class="cr-name" style="font-size:13px;font-weight:700;margin-bottom:2px;">${cm.authorName||'Someone'}</div>
-          <p class="cr-text">${cm.text||''}</p>
-          <div class="cr-meta">On "${v.title}" · ${timeAgo(cm.createdAt)}</div>
+          <div class="cr-name" style="font-size:13px;font-weight:700;margin-bottom:2px;">${escapeHtml(cm.authorName||'Someone')}</div>
+          <p class="cr-text">${escapeHtml(cm.text||'')}</p>
+          <div class="cr-meta">On "${escapeHtml(v.title)}" · ${timeAgo(cm.createdAt)}</div>
         </div>`;
       row.querySelector('.cr-name').onclick = ev=>{ ev.stopPropagation(); if(cm.authorId) openChannelScreen(cm.authorId, cm.authorName, ''); };
       row.querySelector('.cr-body').addEventListener('click', e=>{ if(!e.target.closest('.cr-name')) openPlayer(v); });
@@ -4119,7 +4013,7 @@ async function loadYourComments(){
     });
   }catch(err){
     console.error(err);
-    c.innerHTML = `<div class="empty-state">Couldn't load your comments. ${err.message}</div>`;
+    c.innerHTML = `<div class="empty-state">Couldn't load your comments. ${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -4201,9 +4095,9 @@ function renderJoin(subs){
   subs.forEach(s=>{
     c.insertAdjacentHTML('beforeend', `
       <div class="join-list-item">
-        <div class="avatar ch-clickable" data-bduid="${s.channelId||''}" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}" style="background:${colorFor(s.channelName)};cursor:pointer;">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}">` : initials(s.channelName)}</div>
-        <div class="info ch-clickable" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}" style="cursor:pointer;"><div class="cname">${s.channelName}</div><div class="csub">Following</div></div>
-        <button class="join-btn-small joined" data-ch="${s.channelId}" data-chname="${s.channelName}" data-chlogo="${s.channelLogo||''}">Following ✓</button>
+        <div class="avatar ch-clickable" data-bduid="${s.channelId||''}" data-ch="${s.channelId}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="background:${colorFor(s.channelName)};cursor:pointer;">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}">` : initials(s.channelName)}</div>
+        <div class="info ch-clickable" data-ch="${s.channelId}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="cursor:pointer;"><div class="cname">${escapeHtml(s.channelName)}</div><div class="csub">Following</div></div>
+        <button class="join-btn-small joined" data-ch="${s.channelId}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}">Following ✓</button>
       </div>`);
     applyChannelBadgeToAvatar(s.channelId, c.lastElementChild.querySelector('.avatar'));
   });
@@ -4370,7 +4264,7 @@ async function performVideoSearch(rawQ){
       <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${safeUrl(v.thumbURL)}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}<div class="duration">${v.kind==='short'?'Short':'HD'}</div></div>
       <div class="video-info">
         <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${safeUrl(v.channelLogo)}">` : initials(v.channelName)}</div>
-        <div class="meta"><p class="title">${v.title}</p><div class="sub">${v.channelName} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
+        <div class="meta"><p class="title">${escapeHtml(v.title)}</p><div class="sub">${escapeHtml(v.channelName)} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
       </div>`;
     resultsEl.appendChild(card);
     applyChannelBadgeToAvatar(v.channelId, card.querySelector('.video-info .avatar'));
@@ -4438,374 +4332,16 @@ function resumeVisibleShortIfOnReelsTab(){
 sheetBackdrop.addEventListener('click', e=>{ if(e.target===sheetBackdrop){ sheetBackdrop.classList.remove('show'); resumeVisibleShortIfOnReelsTab(); } });
 document.getElementById('sheetShort').addEventListener('click', ()=>{ sheetBackdrop.classList.remove('show'); startUpload('short'); });
 window.gzStartLong = ()=>{ sheetBackdrop.classList.remove('show'); startUpload('long'); };
-document.getElementById('sheetLive').addEventListener('click', ()=>{ toast('Live is coming soon'); });
 
-/* ================================================================
-   GO LIVE (local camera/screen preview)
-================================================================ */
-const goLiveSetupScreen = document.getElementById('goLiveSetupScreen');
-const goLiveActiveScreen = document.getElementById('goLiveActiveScreen');
-const goLivePreviewVideo = document.getElementById('goLivePreviewVideo');
-const liveViewScreen = document.getElementById('liveViewScreen');
-const liveViewVideo = document.getElementById('liveViewVideo');
-let liveStream = null;
-let liveEndTimer = null;
-let broadcasterPeers = {};      // viewerUid -> RTCPeerConnection
-/* ---- Native screen cast (Android app only): capture + WebRTC peers live in a native foreground service,
-   so the stream keeps going while the user is in a game. Signaling (Firestore) stays here. ---- */
-const NATIVE_SCREEN_OK = !!(window.AndroidLive && typeof window.AndroidLive.isScreenCastSupported === 'function' && window.AndroidLive.isScreenCastSupported());
-let liveIsNativeScreen = false;
-let _nativeStartWait = null;
-function stopNativeScreen(){
-  if(!liveIsNativeScreen) return;
-  liveIsNativeScreen = false;
-  try{ window.AndroidLive.stopScreenCast(); }catch(e){}
-}
-window.__nativeLive = {
-  onStarted(){ if(_nativeStartWait){ _nativeStartWait.resolve(); _nativeStartWait = null; } },
-  onFailed(msg){
-    if(_nativeStartWait){ _nativeStartWait.reject(new Error(msg)); _nativeStartWait = null; }
-    else if(liveIsNativeScreen){ toast('Screen cast stopped: ' + msg); endLive(); }
-  },
-  onStopped(){
-    if(!liveIsNativeScreen) return;            /* ignore the echo after we stopped it ourselves */
-    if(goLiveActiveScreen.classList.contains('show')) endLive();
-    else { liveIsNativeScreen = false; closeGoLivePrep(false); }
-  },
-  onAnswer(uid, sdp){
-    if(!currentUser) return;
-    db.collection('live_streams').doc(currentUser.uid).collection('viewers').doc(uid)
-      .update({ answer: { type: 'answer', sdp } }).catch(()=>{});
-  },
-  onCandidate(uid, cand){
-    if(!currentUser) return;
-    db.collection('live_streams').doc(currentUser.uid).collection('viewers').doc(uid)
-      .collection('broadcasterCandidates').add(cand).catch(()=>{});
-  }
-};
-let viewerUnsubs = [];          // firestore listener unsubscribers to clean up
-let viewerPC = null;            // this device's peer connection when watching someone else
-let viewerSignalUnsubs = [];
-let currentWatchingChannelId = null;
-
+/* shared helpers (used by calls + other features) — kept here after Live was removed */
 const RTC_CONFIG = { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
   /* free public TURN relay (fallback when phones are behind mobile-network NAT). For best reliability replace with your own TURN credentials. */
   { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
 ] };
-
-function openGoLiveSetup(){
-  goLiveSetupScreen.classList.add('show');
-}
-document.getElementById('goLiveCloseBtn').addEventListener('click', ()=> goLiveSetupScreen.classList.remove('show'));
-
-const goLivePrepScreen = document.getElementById('goLivePrepScreen');
-const goLivePrepVideo = document.getElementById('goLivePrepVideo');
-let goLiveThumbFile = null;
-let goLiveTitle = '';
-
-function openGoLivePrep(){
-  goLiveSetupScreen.classList.remove('show');
-  goLivePrepVideo.srcObject = liveStream;
-  goLivePrepScreen.style.display = 'block';
-  document.getElementById('goLivePrepTitleInput').value = '';
-  document.getElementById('goLivePrepThumbIcon').style.display = '';
-  document.getElementById('goLivePrepThumbBtn').style.backgroundImage = '';
-  goLiveThumbFile = null;
-}
-function closeGoLivePrep(stopStream){
-  goLivePrepScreen.style.display = 'none';
-  goLivePrepVideo.srcObject = null;
-  if(stopStream && liveStream){ liveStream.getTracks().forEach(t=>t.stop()); liveStream = null; }
-  if(stopStream) stopNativeScreen();
-}
-document.getElementById('goLivePrepCloseBtn').addEventListener('click', ()=> closeGoLivePrep(true));
-
-document.getElementById('goLivePrepThumbBtn').addEventListener('click', ()=>{
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/*';
-  inp.addEventListener('change', ()=>{
-    if(inp.files[0]){
-      goLiveThumbFile = inp.files[0];
-      const url = URL.createObjectURL(goLiveThumbFile);
-      document.getElementById('goLivePrepThumbBtn').style.backgroundImage = `url(${url})`;
-      document.getElementById('goLivePrepThumbIcon').style.display = 'none';
-    }
-  });
-  inp.click();
-});
-
-document.getElementById('goLivePrepStartBtn').addEventListener('click', async ()=>{
-  goLiveTitle = document.getElementById('goLivePrepTitleInput').value.trim();
-  const btn = document.getElementById('goLivePrepStartBtn');
-  btn.disabled = true; btn.textContent = 'Starting…';
-  try{
-    let thumbURL = null;
-    if(goLiveThumbFile){
-      thumbURL = await uploadToCloudinary(goLiveThumbFile, 'image', null, `livethumb_${currentUser.uid}_${Date.now()}.jpg`);
-    }
-    closeGoLivePrep(false);
-    await startBroadcast(goLiveTitle, thumbURL);
-  }catch(err){
-    toast('Could not start live: ' + err.message);
-  }finally{
-    btn.disabled = false; btn.textContent = 'Start Live';
-  }
-});
-
-document.getElementById('goLiveCameraBtn').addEventListener('click', async ()=>{
-  try{
-    liveStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
-    openGoLivePrep();
-  }catch(err){ toast('Camera access failed: ' + err.message); }
-});
-document.getElementById('goLiveScreenBtn').addEventListener('click', async ()=>{
-  if(NATIVE_SCREEN_OK){
-    try{
-      try{ if(window.__refreshIce) await window.__refreshIce(); }catch(e){}
-      await new Promise((resolve, reject)=>{
-        _nativeStartWait = { resolve, reject };
-        window.AndroidLive.startScreenCast();
-        setTimeout(()=>{ if(_nativeStartWait){ _nativeStartWait.reject(new Error('Timed out waiting for screen capture permission')); _nativeStartWait = null; } }, 60000);
-      });
-      liveStream = null;
-      liveIsNativeScreen = true;
-      openGoLivePrep();
-      toast('Screen capture is ready — tap Start Live, then open your game');
-    }catch(err){ toast('Screen share failed: ' + err.message); }
-    return;
-  }
-  if(!navigator.mediaDevices.getDisplayMedia){
-    toast('Screen Cast is only supported on desktop browsers, not on mobile');
-    return;
-  }
-  try{
-    liveStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-    openGoLivePrep();
-  }catch(err){ toast('Screen share failed: ' + err.message); }
-});
-
-/* ---------------- BROADCASTER ---------------- */
-async function startBroadcast(){
-  goLiveSetupScreen.classList.remove('show');
-  goLivePreviewVideo.removeAttribute('src');
-  goLivePreviewVideo.srcObject = liveStream;
-  goLiveActiveScreen.classList.add('show');
-  if(liveStream && liveStream.getVideoTracks()[0]) liveStream.getVideoTracks()[0].addEventListener('ended', endLive);
-  liveEndTimer = setTimeout(()=>{ endLive(); toast('Live ended automatically after 4 hours'); }, 4*60*60*1000);
-
-  await db.collection('live_streams').doc(currentUser.uid).set({
-    channelId: currentUser.uid,
-    channelName: currentChannel.name,
-    channelLogo: currentChannel.logoURL || null,
-    isLive: true,
-    sourceType: 'webrtc',
-    viewerCount: 0,
-    startedAt: firebase.firestore.FieldValue.serverTimestamp()
-  });
-  listenLiveChat(currentUser.uid, 'goLiveChatMessages');
-
-  /* listen for viewers requesting to join */
-  const unsub = db.collection('live_streams').doc(currentUser.uid).collection('viewers')
-    .onSnapshot(snap=>{
-      snap.docChanges().forEach(async change=>{
-        const viewerUid = change.doc.id;
-        const data = change.doc.data();
-        if(change.type === 'added' && data.offer && !broadcasterPeers[viewerUid]){
-          if(liveIsNativeScreen){
-            /* hand the viewer's offer to the native peer; answer + our ICE candidates come back via window.__nativeLive */
-            try{ window.AndroidLive.onViewerOffer(viewerUid, data.offer.sdp); }catch(e){}
-            broadcasterPeers[viewerUid] = { close(){ try{ window.AndroidLive.onViewerLeft(viewerUid); }catch(e){} } };
-            const nativeCandUnsub = db.collection('live_streams').doc(currentUser.uid).collection('viewers').doc(viewerUid)
-              .collection('viewerCandidates').onSnapshot(csnap=>{
-                csnap.docChanges().forEach(c=>{
-                  if(c.type==='added'){ try{ window.AndroidLive.onViewerCandidate(viewerUid, JSON.stringify(c.doc.data())); }catch(e){} }
-                });
-              });
-            viewerUnsubs.push(nativeCandUnsub);
-            return;
-          }
-          const pc = new RTCPeerConnection(RTC_CONFIG);
-          broadcasterPeers[viewerUid] = pc;
-          liveStream.getTracks().forEach(track => pc.addTrack(track, liveStream));
-          pc.onicecandidate = (e)=>{
-            if(e.candidate){
-              db.collection('live_streams').doc(currentUser.uid).collection('viewers').doc(viewerUid)
-                .collection('broadcasterCandidates').add(e.candidate.toJSON());
-            }
-          };
-          await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          await db.collection('live_streams').doc(currentUser.uid).collection('viewers').doc(viewerUid)
-            .update({ answer: { type: answer.type, sdp: answer.sdp } });
-
-          const candUnsub = db.collection('live_streams').doc(currentUser.uid).collection('viewers').doc(viewerUid)
-            .collection('viewerCandidates').onSnapshot(csnap=>{
-              csnap.docChanges().forEach(c=>{
-                if(c.type==='added'){ pc.addIceCandidate(new RTCIceCandidate(c.doc.data())).catch(()=>{}); }
-              });
-            });
-          viewerUnsubs.push(candUnsub);
-        }
-        if(change.type === 'removed' && broadcasterPeers[viewerUid]){
-          broadcasterPeers[viewerUid].close();
-          delete broadcasterPeers[viewerUid];
-        }
-      });
-      updateLiveViewerCount(snap.size);
-    });
-  viewerUnsubs.push(unsub);
-}
-function updateLiveViewerCount(n){
-  document.getElementById('goLiveViewerCount').textContent = `👁 ${n} watching`;
-  db.collection('live_streams').doc(currentUser.uid).update({ viewerCount: n }).catch(()=>{});
-}
-/* ---------------- Live Chat ---------------- */
 function escapeHtml(str){
-  return (str||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return String(str==null?'':str).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-let _liveChatUnsub = null;
-function listenLiveChat(channelId, messagesElId){
-  const el = document.getElementById(messagesElId);
-  el.innerHTML = '';
-  if(_liveChatUnsub){ _liveChatUnsub(); _liveChatUnsub = null; }
-  _liveChatUnsub = db.collection('live_streams').doc(channelId).collection('chat')
-    .orderBy('createdAt','asc').limitToLast(100)
-    .onSnapshot(snap=>{
-      snap.docChanges().forEach(change=>{
-        if(change.type === 'added'){
-          const m = change.doc.data();
-          const div = document.createElement('div');
-          div.className = 'live-chat-msg';
-          div.innerHTML = `<b>${escapeHtml(m.authorName||'User')}:</b>${escapeHtml(m.text||'')}`;
-          /* viewers can report a live-chat comment (not their own) */
-          if(messagesElId==='liveViewChatMessages' && m.authorId && !(currentUser && m.authorId===currentUser.uid)){
-            const rb = document.createElement('span');
-            rb.textContent = '🚩 Report'; rb.title = 'Report comment'; rb.className = 'gz-rep gz-rep-live';
-            rb.addEventListener('click', ()=>{
-              window.gzReport({type:'livemsg', id:channelId+'.'+change.doc.id, uid:m.authorId, name:m.authorName||'User', title:'[Live chat] '+(m.authorName||'User'), text:m.text||''});
-            });
-            div.appendChild(rb);
-          }
-          el.appendChild(div);
-        }
-      });
-      el.scrollTop = el.scrollHeight;
-    });
-}
-function stopLiveChat(){
-  if(_liveChatUnsub){ _liveChatUnsub(); _liveChatUnsub = null; }
-}
-async function sendLiveChatMessage(channelId, text){
-  text = (text||'').trim();
-  if(!text || !currentUser) return;
-  try{
-    await db.collection('live_streams').doc(channelId).collection('chat').add({
-      authorId: currentUser.uid,
-      authorName: (currentChannel && currentChannel.name) || 'User',
-      text: text.slice(0,200),
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-  }catch(e){ toast('Message failed to send'); }
-}
-document.getElementById('goLiveChatForm').addEventListener('submit', e=>{
-  e.preventDefault();
-  const input = document.getElementById('goLiveChatInput');
-  sendLiveChatMessage(currentUser.uid, input.value);
-  input.value = '';
-});
-document.getElementById('liveViewChatForm').addEventListener('submit', e=>{
-  e.preventDefault();
-  const input = document.getElementById('liveViewChatInput');
-  sendLiveChatMessage(currentWatchingChannelId, input.value);
-  input.value = '';
-});
-
-document.getElementById('goLiveEndBtn').addEventListener('click', endLive);
-async function endLive(){
-  if(liveEndTimer){ clearTimeout(liveEndTimer); liveEndTimer = null; }
-  if(liveStream){ liveStream.getTracks().forEach(t=>t.stop()); liveStream = null; }
-  Object.values(broadcasterPeers).forEach(pc=>{ try{ pc.close(); }catch(e){} });
-  stopNativeScreen();
-  goLivePreviewVideo.removeAttribute('src');
-  goLivePreviewVideo.srcObject = null;
-  Object.values(broadcasterPeers).forEach(pc=> pc.close());
-  broadcasterPeers = {};
-  viewerUnsubs.forEach(u=>u());
-  viewerUnsubs = [];
-  stopLiveChat();
-  goLiveActiveScreen.classList.remove('show');
-  try{
-    await db.collection('live_streams').doc(currentUser.uid).update({ isLive:false });
-    const viewersSnap = await db.collection('live_streams').doc(currentUser.uid).collection('viewers').get();
-    const batch = db.batch();
-    viewersSnap.docs.forEach(d=> batch.delete(d.ref));
-    await batch.commit();
-  }catch(e){}
-  toast('Live ended');
-}
-
-/* ---------------- VIEWER (watching someone else's live) ---------------- */
-async function watchLiveStream(channelId, channelName, channelLogo){
-  if(!requireAuth()) return; /* WebRTC live streams need a signed-in viewer (see viewerDocRef below) — guests get the sign-in screen instead of a crash */
-  liveViewScreen.classList.add('show');
-  document.getElementById('liveViewChannelName').textContent = channelName;
-  document.getElementById('liveViewConnecting').style.display = 'flex';
-  document.getElementById('liveViewViewerCount').textContent = '👁 —';
-  currentWatchingChannelId = channelId;
-  listenLiveChat(channelId, 'liveViewChatMessages');
-
-  const liveDocSnap = await db.collection('live_streams').doc(channelId).get();
-  const liveData = liveDocSnap.data() || {};
-
-  const pc = new RTCPeerConnection(RTC_CONFIG);
-  viewerPC = pc;
-  const remoteStream = new MediaStream();
-  liveViewVideo.srcObject = remoteStream;
-  pc.ontrack = (e)=>{ e.streams[0].getTracks().forEach(t=> remoteStream.addTrack(t)); document.getElementById('liveViewConnecting').style.display='none'; };
-
-  const viewerDocRef = db.collection('live_streams').doc(channelId).collection('viewers').doc(currentUser.uid);
-  pc.onicecandidate = (e)=>{
-    if(e.candidate){ viewerDocRef.collection('viewerCandidates').add(e.candidate.toJSON()); }
-  };
-
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  await viewerDocRef.set({ offer: { type: offer.type, sdp: offer.sdp }, joinedAt: firebase.firestore.FieldValue.serverTimestamp() });
-
-  const ansUnsub = viewerDocRef.onSnapshot(async doc=>{
-    const data = doc.data();
-    if(data && data.answer && pc.signalingState !== 'stable'){
-      await pc.setRemoteDescription(new RTCSessionDescription(data.answer)).catch(()=>{});
-    }
-  });
-  const candUnsub = viewerDocRef.collection('broadcasterCandidates').onSnapshot(snap=>{
-    snap.docChanges().forEach(c=>{
-      if(c.type==='added'){ pc.addIceCandidate(new RTCIceCandidate(c.doc.data())).catch(()=>{}); }
-    });
-  });
-  const liveDocUnsub = db.collection('live_streams').doc(channelId).onSnapshot(doc=>{
-    const d = doc.data();
-    if(d){ document.getElementById('liveViewViewerCount').textContent = `👁 ${d.viewerCount||0} watching`; }
-    if(!d || !d.isLive){ leaveLiveStream(); toast('This live stream has ended'); }
-  });
-  viewerSignalUnsubs = [ansUnsub, candUnsub, liveDocUnsub];
-  document.getElementById('liveViewCloseBtn').onclick = leaveLiveStream;
-}
-async function leaveLiveStream(){
-  liveViewScreen.classList.remove('show');
-  if(viewerPC){ viewerPC.close(); viewerPC = null; }
-  liveViewVideo.srcObject = null;
-  liveViewVideo.removeAttribute('src');
-  viewerSignalUnsubs.forEach(u=>u());
-  viewerSignalUnsubs = [];
-  stopLiveChat();
-  currentWatchingChannelId = null;
-}
-
-/* ---------------- "Live Now" row on Reels feed ---------------- */
-/* Live Now row removed — Live is coming soon */
 
 /* ================================================================
    UPLOAD FLOW — opens real device file picker (gallery / laptop files)
@@ -5624,10 +5160,10 @@ async function renderRelatedVideos(item){
       <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${safeUrl(v.thumbURL)}" style="object-fit:cover">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}${d ? `<div class="duration">${d}</div>` : ''}</div>
       <div class="video-info">
         <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${safeUrl(v.channelLogo)}">` : initials(v.channelName)}</div>
-        <div class="meta"><p class="title">${v.title}</p><div class="sub">${v.channelName} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
+        <div class="meta"><p class="title">${escapeHtml(v.title)}</p><div class="sub">${escapeHtml(v.channelName)} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
       </div></div>`;
   };
-  const shelfOf = arr=> arr.length ? `<div class="rl-shelf"><div class="rl-h"><span class="rl-hi"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#fff" d="M9 7v10l8-5z"/></svg></span>Shorts</div><div class="rl-row">${arr.map(v=>`<div class="rl-sc" data-sid="${v.id}">${v.thumbURL ? `<img src="${(typeof reelPoster==='function') ? reelPoster(v) : v.thumbURL}" loading="lazy" alt="">` : ''}<div class="rl-sg"><div class="rl-st">${String(v.title||'').replace(/</g,'&lt;')}</div><div class="rl-sv">${v.views||0} views</div></div></div>`).join('')}</div></div>` : '';
+  const shelfOf = arr=> arr.length ? `<div class="rl-shelf"><div class="rl-h"><span class="rl-hi"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#fff" d="M9 7v10l8-5z"/></svg></span>Shorts</div><div class="rl-row">${arr.map(v=>`<div class="rl-sc" data-sid="${v.id}">${v.thumbURL ? `<img src="${(typeof reelPoster==='function') ? reelPoster(v) : v.thumbURL}" loading="lazy" alt="">` : ''}<div class="rl-sg"><div class="rl-st">${escapeHtml(v.title)}</div><div class="rl-sv">${v.views||0} views</div></div></div>`).join('')}</div></div>` : '';
   if(!base.length && !shortsAll.length){ c.innerHTML = `<div class="empty-state">No other videos yet.</div>`; return; }
   c.innerHTML = '';
   c._long = base.slice();
@@ -10123,12 +9659,12 @@ $('dmMsgs')&&$('dmMsgs').addEventListener('click',async e=>{const m=e.target.clo
     const once = ()=>{ document.removeEventListener('click', once); setTimeout(()=>{ if(currentUser){ localStorage.setItem('pushAsked','1'); enablePush(true); } }, 6000); };
     document.addEventListener('click', once);
   }
-  /* ---- TURN credentials for EVERY WebRTC use (calls, live viewers, native screen cast) ---- */
+  /* ---- TURN credentials for EVERY WebRTC use (calls and screen share) ---- */
   let iceTimer = null;
   async function refreshIce(){
     try{
       if(!currentUser) return;
-      { const c = iceCacheGet(); if(c){ window.__iceInfo = 'TURN cached'; RTC_CONFIG.iceServers = [{ urls: ['stun:stun.l.google.com:19302'] }].concat(c); try{ if(window.AndroidLive && window.AndroidLive.setIceServers) window.AndroidLive.setIceServers(JSON.stringify(c)); }catch(e){} return; } }
+      { const c = iceCacheGet(); if(c){ window.__iceInfo = 'TURN cached'; RTC_CONFIG.iceServers = [{ urls: ['stun:stun.l.google.com:19302'] }].concat(c); return; } }
       const t = await currentUser.getIdToken();
       const ctl = new AbortController(); setTimeout(()=>ctl.abort(), 6000);
       const r = await fetch(atFn('turn'), { headers:{ Authorization:'Bearer '+t }, signal: ctl.signal });
@@ -10137,7 +9673,7 @@ $('dmMsgs')&&$('dmMsgs').addEventListener('click',async e=>{const m=e.target.clo
       if(d && d.iceServers){
         window.__iceInfo = 'TURN ok'; iceCacheSet(d.iceServers);
         RTC_CONFIG.iceServers = [{ urls: ['stun:stun.l.google.com:19302'] }].concat(d.iceServers);
-        try{ if(window.AndroidLive && window.AndroidLive.setIceServers) window.AndroidLive.setIceServers(JSON.stringify(d.iceServers)); }catch(e){}
+        
       }
     }catch(e){ window.__iceInfo = 'TURN fetch failed'; }
   }
@@ -14164,7 +13700,7 @@ window.gzAiRowHTML=function(kind){
 </script>
 <script id="gzReportJs">
 (function(){
-  var NAMES={reel:'reel',video:'video',post:'post',story:'story',channel:'channel',user:'user',message:'message',lm:'post',vcomment:'comment',pcomment:'comment',voice:'voice post',clip:'album clip',live:'live stream',livemsg:'live chat comment'};
+  var NAMES={reel:'reel',video:'video',post:'post',story:'story',channel:'channel',user:'user',message:'message',lm:'post',vcomment:'comment',pcomment:'comment',voice:'voice post',clip:'album clip'};
   var REASONS=['Spam or scam','Nudity or sexual content','Violence or dangerous content','Harassment or bullying','Hate speech','Copyright or stolen content','Child safety (under 18)','Fake account or impersonation','Something else'];
   var ov=null, onDone=null;
   function say(m){ try{ toast(m); }catch(e){ alert(m); } }
@@ -14172,11 +13708,6 @@ window.gzAiRowHTML=function(kind){
   window.gzEsc=esc;
   function close(){ if(ov){ ov.remove(); ov=null; } var f=onDone; onDone=null; if(typeof f==='function'){ try{ f(); }catch(e){} } }
   /* o: {type,id,uid,name,title,thumb,text,chatId,onClose}  type = reel|video|post|story|channel|user|message|lm */
-  (function(){ var b=document.getElementById('liveViewReportBtn'); if(b) b.addEventListener('click',function(){
-    var id=null; try{ id=currentWatchingChannelId; }catch(e){}
-    if(!id) return; var nm=(document.getElementById('liveViewChannelName')||{}).textContent||'';
-    window.gzReport({type:'live',id:id,uid:id,name:nm,title:'[Live] '+nm});
-  }); })();
   window.gzReport=function(o){
     o=o||{};
     try{ if(typeof requireAuth==='function' && !requireAuth()) return; }catch(e){}
@@ -14819,7 +14350,7 @@ body.gz-on-reels, html.gz-on-reels{background:#000 !important;}
 /* Android Back button: close the top-most open screen first (chat -> inbox -> ...), then go to Home, and only on Home let the app close.
    MainActivity calls window.__gzBack(); it returns true when it handled the press. */
 (function(){
-  var SCREENS=[['searchScreen','searchCloseBtn'],['playerScreen','playerCloseBtn'],['commentsScreen','commentsCloseBtn'],['channelScreen','channelCloseBtn'],['editChannelScreen','editChannelCloseBtn'],['uploadScreen','uploadCloseBtn'],['editScreen','editCloseBtn'],['liveViewScreen','liveViewCloseBtn'],['goLiveSetupScreen','goLiveCloseBtn'],['exOv','exBack'],['permOv','permClose']];
+  var SCREENS=[['searchScreen','searchCloseBtn'],['playerScreen','playerCloseBtn'],['commentsScreen','commentsCloseBtn'],['channelScreen','channelCloseBtn'],['editChannelScreen','editChannelCloseBtn'],['uploadScreen','uploadCloseBtn'],['editScreen','editCloseBtn'],['exOv','exBack'],['permOv','permClose']];
   function vis(el){ return el && el.classList && el.classList.contains('show'); }
   function z(el){ var v=parseInt(getComputedStyle(el).zIndex,10); return isNaN(v)?0:v; }
   window.__gzBack=function(){
@@ -14830,7 +14361,6 @@ body.gz-on-reels, html.gz-on-reels{background:#000 !important;}
       document.querySelectorAll('.ig-ov.show').forEach(function(el){ c.push({el:el,z:z(el),o:order++,btn:el.querySelector('.ig-ov-h button, .dm-head button, button')}); });
       SCREENS.forEach(function(p){ var el=document.getElementById(p[0]); if(vis(el)) c.push({el:el,z:z(el),o:order++,btn:document.getElementById(p[1])}); });
       var sh=document.getElementById('profileMenuSheet'); if(vis(sh)) c.push({el:sh,z:99999,o:order++,btn:null});
-      if(vis(document.getElementById('goLiveActiveScreen'))) return true; /* never close a running live by accident */
       if(c.length){
         c.sort(function(a,b){ return (b.z-a.z)||(b.o-a.o); });
         var t=c[0]; if(t.btn) t.btn.click(); else t.el.classList.remove('show');
@@ -16160,7 +15690,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       var d=dur(v.dur);
       return '<div class="lg-card" data-i="'+i+'"><div class="lg-th">'+(v.thumbURL?'<img loading="lazy" src="'+esc(v.thumbURL)+'" alt="">':'')+(d?'<span class="lg-d">'+d+'</span>':'')+'</div>'
        +'<div class="lg-in"><div class="lg-av">'+(v.channelLogo?'<img src="'+esc(v.channelLogo)+'" alt="">':esc((v.channelName||'?').slice(0,1).toUpperCase()))+'</div>'
-       +'<div><p class="lg-t">'+esc(v.title)+'</p><div class="lg-s">'+esc(v.channelName)+' · '+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):'')+'</div></div></div></div>';
+       +'<div><p class="lg-t">'+esc(v.title)+'</p><div class="lg-s"><span class="lg-ch">'+esc(v.channelName)+'</span><span class="lg-sep"> · </span><span class="lg-vw">'+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):'')+'</span></div></div></div></div>';
     }).join('')+(L.length>=4?'<div id="lgMore" style="height:60px"></div>':'');
     box._data=all; box._base=L;
     var m=$('lgMore'); if(m&&window.IntersectionObserver){ new IntersectionObserver(function(en,ob){ if(en[0].isIntersecting&&!busy){busy=true;ob.disconnect();rounds++;setTimeout(function(){render();busy=false},0)} },{rootMargin:'600px'}).observe(m); }
@@ -16177,6 +15707,267 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     var v=$('longFeed')._data[+c.dataset.i];if(v&&window.openPlayer)openPlayer(v);
   });
   start();if(!started){var t=setInterval(function(){start();if(started)clearInterval(t)},500)}
+})();
+</script>
+<!-- ===================== YOUTUBE-STYLE DESKTOP INTERFACE (>= 900px only; phones are untouched) ===================== -->
+<style id="gzYtDesktop">
+/* desktop-only helpers: hidden on phones */
+#ytMenuBtn,#ytSearch,#ytCreate,#ytBell,.yt-dots{display:none}
+.lg-ch{display:inline}
+
+@media (min-width:900px){
+  html{
+    --text:#0f0f0f; --text-dim:#606060; --text-faint:#606060;
+    --surface:#f9f9f9; --surface2:#f2f2f2; --surface3:#e5e5e5; --border:#e5e5e5;
+    --yt-hover:rgba(0,0,0,.05); --yt-active:rgba(0,0,0,.1); --yt-line:#ccc; --yt-side:240px;
+  }
+  body.yt-mini{ --yt-side:72px; }
+  body.yt-mini.yt-drawer{ --yt-side:240px; }
+  #root{max-width:none;}
+
+  /* ---------- layout: header on top (full width), sidebar + page below ---------- */
+  #app{grid-template-columns:var(--yt-side) minmax(0,1fr);grid-template-rows:56px minmax(0,1fr);grid-template-areas:"header header" "nav main";}
+  #app > header{
+    display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,728px) minmax(200px,1fr);align-items:center;gap:0 40px;
+    padding:0 16px;height:56px;border-bottom:0;background:var(--bg);position:relative;z-index:6;
+  }
+  #app > main{scrollbar-width:thin;scrollbar-color:#c1c1c1 transparent;}
+  #app > main::-webkit-scrollbar{display:block;width:10px;}
+  #app > main::-webkit-scrollbar-thumb{background:#c1c1c1;border-radius:8px;border:2px solid transparent;background-clip:content-box;}
+
+  /* ---------- header: left (menu + logo) ---------- */
+  #app > header .brand{gap:0;font-size:20px;font-weight:700;letter-spacing:-.5px;cursor:pointer;user-select:none;}
+  #app > header .brand img{height:28px !important;width:28px !important;margin:0 6px 0 4px;}
+  #ytMenuBtn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--text);cursor:pointer;margin-right:12px;padding:0;flex:none;}
+  #ytMenuBtn:hover{background:var(--yt-hover);}
+  #ytMenuBtn svg{width:24px;height:24px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round;}
+
+  /* ---------- header: centre search bar ---------- */
+  #ytSearch{display:flex;width:100%;height:40px;margin:0;}
+  #ytQ{flex:1;min-width:0;height:40px;border:1px solid var(--yt-line);border-right:0;border-radius:40px 0 0 40px;padding:0 16px 0 20px;font-size:16px;background:var(--bg);color:var(--text);outline:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.06);}
+  #ytQ::placeholder{color:#717171;}
+  #ytQ:focus{border-color:#1c62b9;}
+  #ytGo{width:64px;height:40px;border:1px solid var(--yt-line);border-radius:0 40px 40px 0;background:var(--surface2);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}
+  #ytGo:hover{background:var(--surface3);}
+  #ytGo svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round;}
+
+  /* ---------- header: right icons ---------- */
+  #app > header .top-icons{justify-self:end;gap:8px;}
+  #app > header .top-icons > *{flex:none;}
+  #app > header .top-icons #exBtn{display:none !important;}
+  #app > header .top-icons #headerAvatar{display:flex !important;width:32px;height:32px;margin-left:8px;order:9;}
+  #app > header .top-icons #dmBtn,#app > header .top-icons #lmBtn,#app > header .top-icons #gzHubBtn,#app > header .top-icons #homeMenuBtn,#ytBell{
+    display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;cursor:pointer;position:relative;border:0;background:none;color:var(--text);padding:0;
+  }
+  #app > header .top-icons #lmBtn{display:flex !important;}
+  #app > header .top-icons #dmBtn:hover,#app > header .top-icons #lmBtn:hover,#app > header .top-icons #gzHubBtn:hover,#app > header .top-icons #homeMenuBtn:hover,#ytBell:hover{background:var(--yt-hover);}
+  #app > header .top-icons svg{width:24px;height:24px;stroke:var(--text);}
+  #ytCreate{display:flex;align-items:center;gap:6px;height:36px;padding:0 16px 0 12px;border:0;border-radius:18px;background:var(--yt-hover);color:var(--text);font-size:14px;font-weight:500;cursor:pointer;order:-6;margin-right:8px;white-space:nowrap;}
+  #ytCreate:hover{background:var(--yt-active);}
+  #ytCreate svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;}
+  #dmBtn{order:-5;} #ytBell{display:flex;order:-4;} #lmBtn,#gzHubBtn{order:-3;} #homeMenuBtn{order:8;}
+  #ytBell svg{width:24px;height:24px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  #homeMenuBtn > svg:not(.yt-dots){display:none;}
+  #homeMenuBtn .yt-dots{display:block;fill:var(--text);stroke:none !important;}
+  #app > header .top-icons #headerAvatar svg{stroke:#fff;width:16px;height:16px;}
+
+  /* ---------- sidebar ---------- */
+  #app > nav{
+    grid-area:nav;padding:12px;gap:0;border:0;background:var(--bg);overflow-y:auto;overflow-x:hidden;
+    scrollbar-width:thin;
+  }
+  #app > nav .nav-btn{
+    height:40px;padding:0 12px;gap:24px;border-radius:10px;font-size:14px;font-weight:400;color:var(--text);
+    line-height:20px;text-align:left;white-space:nowrap;
+  }
+  #app > nav .nav-btn svg{width:24px;height:24px;stroke:var(--text);flex:none;stroke-width:1.8;}
+  #app > nav .nav-btn:hover{background:var(--yt-hover);}
+  #app > nav .nav-btn.active{background:var(--yt-active);font-weight:500;color:var(--text);}
+  #app > nav .nav-btn.active svg{stroke:var(--text);stroke-width:2.2;}
+  #app > nav .nav-btn[data-view="notifView"]{margin-top:13px;}
+  #app > nav .nav-btn[data-view="notifView"]::before{content:'';position:absolute;top:-7px;left:0;right:0;height:1px;background:var(--border);}
+  #app > nav .nav-btn .nav-badge{left:28px;top:4px;}
+
+  /* collapsed (mini) sidebar */
+  body.yt-mini:not(.yt-drawer) #app > nav{padding:4px 4px;align-items:center;}
+  body.yt-mini:not(.yt-drawer) #app > nav .nav-btn{flex-direction:column;justify-content:center;gap:6px;width:64px;height:74px;padding:0;font-size:10px;line-height:12px;text-align:center;}
+  body.yt-mini:not(.yt-drawer) #app > nav .nav-btn[data-view="notifView"]{margin-top:0;}
+  body.yt-mini:not(.yt-drawer) #app > nav .nav-btn[data-view="notifView"]::before{display:none;}
+  body.yt-mini:not(.yt-drawer) #app > nav .nav-btn .nav-badge{left:34px;top:12px;}
+
+  /* sidebar as an overlay drawer while watching a video (like YouTube) */
+  body.yt-drawer #app > nav{position:fixed;top:56px;left:0;bottom:0;width:240px;z-index:9000;box-shadow:0 0 24px rgba(0,0,0,.25);}
+  body.yt-drawer::after{content:'';position:fixed;left:0;right:0;top:56px;bottom:0;background:rgba(0,0,0,.5);z-index:8999;}
+
+  /* ---------- home feed: responsive video grid ---------- */
+  #longView .lg-top{display:none;}
+  #longView > #homeStories,#longView > #auStrip{width:auto;margin:0;padding:12px 24px 0;}
+  #longFeed{
+    width:auto;max-width:none;margin:0;padding:24px 24px 80px;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:40px 16px;align-items:start;
+  }
+  #longFeed .lg-empty,#longFeed #lgMore{grid-column:1 / -1;}
+  .lg-card{margin:0;}
+  .lg-th{border-radius:12px;background:#e9e9e9;}
+  .lg-th img{transition:transform .25s ease;}
+  .lg-card:hover .lg-th{border-radius:0;transition:border-radius .2s ease .1s;}
+  .lg-d{right:8px;bottom:8px;font-size:12px;font-weight:500;border-radius:4px;padding:1px 4px;line-height:14px;background:rgba(0,0,0,.8);}
+  .lg-in{padding:12px 0 0;gap:12px;}
+  .lg-av{width:36px;height:36px;margin-top:0;}
+  .lg-t{font-size:16px;font-weight:500;line-height:22px;margin:0 0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--text);}
+  .lg-s{font-size:14px;line-height:20px;color:var(--text-dim);}
+  .lg-ch{display:block;}
+  .lg-sep{display:none;}
+  .lg-card:hover .lg-ch{color:var(--text);}
+
+  /* ---------- watch page: video + info on the left, related column on the right ---------- */
+  #playerScreen{top:56px;}
+  #playerScreen.show{
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(7,auto);align-content:start;align-items:start;justify-content:stretch;
+    overflow-y:auto;overflow-x:hidden;padding:24px max(24px,calc((100% - 1700px) / 2)) 48px;background:var(--bg);
+  }
+  #playerScreen .pl-info{display:contents;}
+  #playerScreen .pl-video-wrap{grid-column:1;grid-row:1;width:100%;max-width:none;max-height:none;aspect-ratio:16/9;margin:0;border-radius:12px;overflow:hidden;}
+  #playerScreen .pl-video-wrap.pl-fs{border-radius:0;overflow:visible;}
+  #playerScreen .pl-title{grid-column:1;grid-row:2;font-size:20px;line-height:28px;font-weight:600;margin:12px 0 0 !important;}
+  #playerScreen .pl-ch-row{grid-column:1;grid-row:3;border:0;padding:0;margin-top:12px;gap:12px;align-items:center;}
+  #playerScreen .pl-ch-row .avatar{width:40px;height:40px;}
+  #playerScreen .pl-ch-name{flex:none;font-size:16px;font-weight:500;margin-right:12px;}
+  #plJoinBtn{background:var(--text);color:var(--bg);border:0;border-radius:18px;height:36px;padding:0 16px;font-size:14px;font-weight:500;cursor:pointer;}
+  #plJoinBtn.joined{background:var(--surface2);color:var(--text);}
+  #plJoinBtn.joined:hover{background:var(--surface3);}
+  #playerScreen .pl-actions{grid-column:1;grid-row:4;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:12px;overflow:visible;}
+  #playerScreen .pl-action-btn{
+    flex-direction:row;justify-content:center;gap:6px;height:36px;min-width:0;padding:0 16px;border-radius:18px;
+    background:var(--surface2) !important;color:var(--text);font-size:14px;font-weight:500;
+  }
+  #playerScreen .pl-action-btn:hover{background:var(--surface3) !important;}
+  #playerScreen .pl-action-btn svg{width:20px;height:20px;stroke-width:2;}
+  #playerScreen .pl-meta{grid-column:1;grid-row:5;margin:12px 0 0;padding:12px 12px 0;background:var(--surface2);border-radius:12px 12px 0 0;font-size:14px;font-weight:500;color:var(--text);}
+  #playerScreen .pl-desc{grid-column:1;grid-row:6;margin:0;padding:4px 12px 12px;background:var(--surface2);border-radius:0 0 12px 12px;font-size:14px;line-height:20px;color:var(--text);white-space:pre-wrap;}
+  #playerScreen:has(.pl-desc:empty) .pl-meta{border-radius:12px;padding-bottom:12px;}
+  #playerScreen .pl-desc:empty{display:none;}
+  #playerScreen .pl-info > .section-title{display:none;}
+  #playerScreen #relatedVideosContainer{grid-column:1;grid-row:7;margin-top:24px;min-width:0;}
+
+  /* related videos: compact horizontal cards */
+  #relatedVideosContainer .video-card{display:flex;gap:8px;margin:0 0 8px;}
+  #relatedVideosContainer .video-card .thumb-wrap{flex:0 0 168px;width:168px;aspect-ratio:16/9;max-height:none;border-radius:8px;}
+  #relatedVideosContainer .video-card .duration{right:4px;bottom:4px;font-size:12px;font-weight:500;padding:1px 4px;}
+  #relatedVideosContainer .video-info{padding:0;flex:1;min-width:0;}
+  #relatedVideosContainer .video-info .avatar{display:none;}
+  #relatedVideosContainer .video-info .title{font-size:14px;font-weight:500;line-height:20px;margin:0 0 4px;}
+  #relatedVideosContainer .video-info .sub{font-size:12px;line-height:18px;color:var(--text-dim);}
+  #relatedVideosContainer .rl-shelf{margin:8px 0 16px;}
+  #relatedVideosContainer .empty-state{min-height:0 !important;padding:30px 10px;}
+
+  /* comments: docked panel on the right (like YouTube / Shorts on desktop) */
+  #commentsScreen{left:auto;right:0;top:56px;bottom:0;height:auto;width:420px;max-width:100%;border-radius:0;border-left:1px solid var(--border);box-shadow:-6px 0 24px rgba(0,0,0,.1);}
+  #commentsScreen .up-header::before{display:none;}
+
+  /* search / explore: opens as a page under the header, next to the sidebar */
+  #exOv{top:56px;left:var(--gz-pl,240px);}
+  #exTop{display:none;}
+  #exBody{width:100%;max-width:1100px;margin:0 auto;}
+  #exBody .ex-v{padding:8px 24px !important;gap:16px !important;align-items:flex-start !important;}
+  #exBody .ex-v img,#exBody .ex-v > :first-child{width:360px !important;height:202px !important;border-radius:12px !important;flex:none !important;}
+  #exBody .ex-v > div:last-child > div:first-child{font-size:18px !important;font-weight:400 !important;line-height:26px;}
+  #exBody .ex-v > div:last-child > div:last-child{font-size:12px !important;opacity:1 !important;color:var(--text-dim);margin-top:4px;}
+  #exBody .ex-u{padding:12px 24px;}
+
+  /* channel page also keeps the header + sidebar visible */
+  #channelScreen{top:56px;left:var(--gz-pl,240px);}
+
+  /* ---------- when the Reels tab turns the bars black, keep the new header readable ---------- */
+  body.gz-on-reels #app > header{--yt-hover:rgba(255,255,255,.12);--yt-active:rgba(255,255,255,.2);--yt-line:#303030;}
+  body.gz-on-reels #app > nav{--yt-hover:rgba(255,255,255,.12);--yt-active:rgba(255,255,255,.2);}
+  body.gz-on-reels #ytGo{background:#222;}
+  body.gz-on-reels #ytGo svg,body.gz-on-reels #ytMenuBtn svg,body.gz-on-reels #ytBell svg,body.gz-on-reels #ytCreate svg{stroke:#fff;}
+  body.gz-on-reels #homeMenuBtn .yt-dots{fill:#fff;}
+  body.gz-on-reels #app > nav .nav-btn svg{stroke:#fff;}
+  body.gz-on-reels #ytQ::placeholder{color:#aaa;}
+}
+
+/* narrow desktop windows: keep the watch page single-column; wide windows get the YouTube two-column layout */
+@media (min-width:1100px){
+  #playerScreen.show{grid-template-columns:minmax(0,1fr) 402px;grid-template-rows:repeat(6,auto) 1fr;column-gap:24px;}
+  #playerScreen #relatedVideosContainer{grid-column:2;grid-row:1 / 8;margin-top:0;}
+  #playerScreen .pl-actions{grid-column:1;grid-row:3;justify-content:flex-end;margin-top:12px;}
+  #playerScreen .pl-ch-row{grid-column:1;grid-row:3;}
+}
+@media (min-width:1100px) and (max-width:1399px){
+  #playerScreen .pl-actions{grid-row:4;justify-content:flex-start;}
+}
+</style>
+<script id="gzYtDesktopJs">
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var hd=document.querySelector('#app > header'); if(!hd) return;
+  var brand=hd.querySelector('.brand'), icons=hd.querySelector('.top-icons'); if(!brand||!icons) return;
+  function store(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){} return null; }
+
+  /* hamburger (left of the logo) */
+  brand.insertAdjacentHTML('afterbegin','<button id="ytMenuBtn" type="button" aria-label="Guide"><svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>');
+  /* centre search bar (drives the existing Explore search) */
+  brand.insertAdjacentHTML('afterend','<form id="ytSearch" role="search" autocomplete="off"><input id="ytQ" type="text" placeholder="Search" aria-label="Search" autocomplete="off"><button id="ytGo" type="submit" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button></form>');
+  /* right side: Create + notifications; the 3-line menu becomes a vertical-dots menu */
+  icons.insertAdjacentHTML('afterbegin','<button id="ytCreate" type="button"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Create</button><button id="ytBell" type="button" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>');
+  var mb=$('homeMenuBtn'); if(mb) mb.insertAdjacentHTML('beforeend','<svg class="yt-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>');
+
+  var desk=function(){ return window.innerWidth>=900; };
+  function relayout(){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} }
+
+  /* sidebar: expanded / collapsed (remembered) */
+  var saved=store('gzYtMini');
+  if(saved===null ? window.innerWidth<1200 : saved==='1') document.body.classList.add('yt-mini');
+  function watching(){ var p=$('playerScreen'); return !!(p && p.classList.contains('show')); }
+  $('ytMenuBtn').addEventListener('click',function(){
+    if(watching()){ document.body.classList.toggle('yt-drawer'); }
+    else { var m=document.body.classList.toggle('yt-mini'); store('gzYtMini',m?'1':'0'); }
+    relayout(); setTimeout(relayout,260);
+  });
+  document.addEventListener('click',function(e){
+    if(!document.body.classList.contains('yt-drawer')) return;
+    if(e.target.closest('#app > nav, #ytMenuBtn')) { if(e.target.closest('#app > nav .nav-btn')) document.body.classList.remove('yt-drawer'); return; }
+    document.body.classList.remove('yt-drawer');
+  },true);
+  var pl=$('playerScreen');
+  if(pl && window.MutationObserver) new MutationObserver(function(){ if(!watching()) document.body.classList.remove('yt-drawer'); }).observe(pl,{attributes:true,attributeFilter:['class']});
+
+  /* close any full-screen page (player / channel / search / explore) so the sidebar + logo always take you somewhere */
+  function closeOverlays(){
+    var pairs=[['playerScreen','playerCloseBtn'],['channelScreen','channelCloseBtn'],['searchScreen','searchCloseBtn']];
+    pairs.forEach(function(p){ var s=$(p[0]), b=$(p[1]); if(s && s.classList.contains('show') && b) b.click(); });
+    var ex=$('exOv'); if(ex && ex.classList.contains('show')){ var eb=$('exBack'); if(eb) eb.click(); else ex.classList.remove('show'); }
+  }
+  document.addEventListener('click',function(e){
+    if(!desk()) return;
+    if(e.target.closest('#app > nav .nav-btn[data-view]')) closeOverlays();
+  },true);
+  brand.addEventListener('click',function(e){
+    if(!desk() || e.target.closest('#ytMenuBtn')) return;
+    closeOverlays();
+    var home=document.querySelector('#app > nav .nav-btn[data-view="longView"]'); if(home) home.click();
+    var q=$('ytQ'); if(q) q.value='';
+  });
+
+  /* Create / notifications reuse the app's own buttons */
+  $('ytCreate').addEventListener('click',function(){ var b=$('plusBtn'); if(b) b.click(); });
+  $('ytBell').addEventListener('click',function(){ closeOverlays(); var b=document.querySelector('#app > nav .nav-btn[data-view="notifView"]'); if(b) b.click(); });
+
+  /* search box -> existing Explore search overlay (live results while typing) */
+  function runSearch(){
+    var q=$('ytQ').value, ov=$('exOv'), ex=$('exQ'); if(!ex) return;
+    if(!ov || !ov.classList.contains('show')){ var eb=$('exBtn'); if(eb) eb.click(); }
+    ex.value=q; ex.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  $('ytQ').addEventListener('input',function(){ if(desk()) runSearch(); });
+  $('ytSearch').addEventListener('submit',function(e){ e.preventDefault(); if(desk()){ closeOverlayPlayerOnly(); runSearch(); } });
+  function closeOverlayPlayerOnly(){ var p=$('playerScreen'),b=$('playerCloseBtn'); if(p&&p.classList.contains('show')&&b) b.click(); }
+  $('ytQ').addEventListener('focus',function(){ if(desk()) closeOverlayPlayerOnly(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape' && desk()){ var ex=$('exOv'); if(ex&&ex.classList.contains('show')){ ex.classList.remove('show'); } } });
+
+  window.addEventListener('resize',function(){ if(!desk()) document.body.classList.remove('yt-drawer'); });
 })();
 </script>
 <script src="/gupcut-link.js"></script>

@@ -484,41 +484,6 @@ service cloud.firestore {
     }
 
     // ================================================================
-    //  LIVE STREAMS  (doc id = broadcaster uid)
-    // ================================================================
-    match /live_streams/{sid} {
-      allow read: if notFrozen() && (signedIn());
-      allow create, update, delete: if notFrozen() && (signedIn() && me() == sid);
-
-      match /chat/{m} {
-        allow read: if notFrozen() && (signedIn());
-        allow create: if notFrozen() && (signedIn()
-          && request.resource.data.authorId == me()
-          && isStr(request.resource.data.text, 200));
-        allow update: if false;
-        allow delete: if notFrozen() && (signedIn() && (me() == sid || resource.data.authorId == me() || isAdmin()));
-      }
-
-      match /viewers/{v} {
-        allow read: if notFrozen() && (signedIn() && (me() == sid || me() == v));
-        allow create: if notFrozen() && (signedIn() && me() == v);
-        allow update: if notFrozen() && (signedIn() && (me() == sid || me() == v));   // streamer writes "answer"
-        allow delete: if notFrozen() && (signedIn() && (me() == sid || me() == v));
-
-        match /viewerCandidates/{c} {
-          allow create: if notFrozen() && (signedIn() && me() == v);
-          allow read: if notFrozen() && (signedIn() && (me() == sid || me() == v));
-          allow update, delete: if false;
-        }
-        match /broadcasterCandidates/{c} {
-          allow create: if notFrozen() && (signedIn() && me() == sid);
-          allow read: if notFrozen() && (signedIn() && (me() == sid || me() == v));
-          allow update, delete: if false;
-        }
-      }
-    }
-
-    // ================================================================
     //  CONTACT LINKS  (read-only for the two people; written by the server only)
     //  phoneIndex / contactBooks / userPhone are server-only: no rule = denied for clients.
     // ================================================================
