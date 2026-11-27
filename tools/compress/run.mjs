@@ -3,6 +3,7 @@
 // uploads the new file, points the video to it and deletes the big original.
 import admin from 'firebase-admin';
 import { S3Client, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Upload } from '@aws-sdk/lib-storage';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -51,13 +52,18 @@ for (const doc of todo) {
   console.log(`\n== ${doc.id} "${v.title || ''}" (${oldKey})`);
   try {
     await doc.ref.update({ transcodeLock: Date.now() });
-    const r = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey }));
-    await pipeline(r.Body, fs.createWriteStream(inP));
-    const info = probe(inP), mf = moovFirst(inP), d = decide(info, kind, mf);
+    /* look at the file WITHOUT downloading all of it (B2 has a daily download cap): ffprobe reads only what it needs over the network */
+    const link = await getSignedUrl(s3, new GetObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey }), { expiresIn: 3600 });
+    const head = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey, Range: 'bytes=0-65535' }));
+    await pipeline(head.Body, fs.createWriteStream(inP));
+    const mf = moovFirst(inP), info = probe(link), d = decide(info, kind, mf);
     console.log(`  ${(info.size / 1048576).toFixed(0)} MB, ${Math.round(info.dur)} s, ${info.vcodec}/${info.acodec}, ${info.w}x${info.h}, ~${Math.round(info.bps / 1000)} kbps -> ${d.needs ? 'convert (' + d.why.join(', ') + ')' : 'already fine'}`);
     const patch = { transcoded: true, transcodeLock: FV.delete(), forceTranscode: FV.delete() };
     if (!v.dur && info.dur) patch.dur = Math.round(info.dur);
     if (!d.needs) { await doc.ref.update({ ...patch, reviewCopy: false }); kept++; continue; }
+    /* only a video that really needs converting is downloaded in full */
+    const full = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey }));
+    await pipeline(full.Body, fs.createWriteStream(inP));
     await transcode(inP, outP, info, kind);
     const outSize = fs.statSync(outP).size;
     if (!outSize) throw new Error('empty output');

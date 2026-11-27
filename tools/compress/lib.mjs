@@ -8,7 +8,7 @@ export function probe(path) {
   const v = (j.streams || []).find(s => s.codec_type === 'video') || null;
   const a = (j.streams || []).find(s => s.codec_type === 'audio') || null;
   const dur = parseFloat((j.format && j.format.duration) || (v && v.duration) || 0) || 0;
-  const size = parseInt((j.format && j.format.size) || 0, 10) || fs.statSync(path).size;
+  const size = parseInt((j.format && j.format.size) || 0, 10) || (fs.existsSync(path) ? fs.statSync(path).size : 0);
   return {
     dur, size,
     vcodec: v ? v.codec_name : null, pix: v ? v.pix_fmt : null, w: v ? v.width : 0, h: v ? v.height : 0,
