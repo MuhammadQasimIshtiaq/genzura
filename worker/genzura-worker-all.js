@@ -1576,14 +1576,52 @@ const FZ_MAIN = {
         });
       }
     }
-    if (p.startsWith("/b2/") || p.startsWith("/cld/") || p.startsWith("/v/")) return b2Handle(request, env, p);
+    if (p.startsWith("/v/")) return fzVideo(request, env, ctx, p);
+    if (p.startsWith("/b2/") || p.startsWith("/cld/")) return b2Handle(request, env, p);
     return BASE_HANDLER.fetch(request, env, ctx);
   },
   async scheduled(event, env, ctx) {
     if (await fzFrozen(env)) return;   /* frozen: no daily push */
     return BASE_HANDLER.scheduled(event, env, ctx);
   },
-};
+};
+
+
+
+/* ================= Video cache (Cloudflare edge) =================
+   Works only on a custom domain (e.g. video.gupzy.com); on *.workers.dev the cache calls do nothing and every view goes to B2 as before.
+   1st view of a file: served from B2 as usual, and a background job stores the whole file (<= 480 MB) in Cloudflare's cache.
+   Next views (incl. seeking, Range requests): served straight from the cache, so Backblaze is not touched. */
+const FZ_CACHE_MAX = 480 * 1048576;
+async function fzVideo(request, env, ctx, p) {
+  if (request.method !== "GET" && request.method !== "HEAD") return b2Handle(request, env, p);
+  const cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+  const u = new URL(request.url);
+  const key = new Request(u.origin + u.pathname, { method: "GET" });
+  if (cache) {
+    try {
+      const hit = await cache.match(request.method === "HEAD" ? key : request);   /* a cached full file answers Range requests with 206 by itself */
+      if (hit) { const h = new Headers(hit.headers); h.set("X-Gz-Cache", "HIT"); h.set("Access-Control-Allow-Origin", "*"); return new Response(request.method === "HEAD" ? null : hit.body, { status: hit.status, statusText: hit.statusText, headers: h }); }
+    } catch (e) { /* fall through to B2 */ }
+  }
+  const res = await b2Handle(request, env, p);
+  if (cache && request.method === "GET" && (res.status === 200 || res.status === 206)) {
+    let total = 0;
+    const cr = res.headers.get("content-range"); if (cr) total = Number((/\/(\d+)$/.exec(cr) || [])[1]) || 0; else total = Number(res.headers.get("content-length")) || 0;
+    if (total > 0 && total <= FZ_CACHE_MAX) {
+      ctx.waitUntil((async () => {
+        try {
+          if (await cache.match(key)) return;
+          const full = await b2Handle(new Request(u.origin + u.pathname, { method: "GET" }), env, p);
+          if (full.status !== 200) return;
+          const h = new Headers(full.headers); h.set("Cache-Control", "public, max-age=31536000, immutable");
+          await cache.put(key, new Response(full.body, { status: 200, headers: h }));
+        } catch (e) { /* the next view tries again */ }
+      })());
+    }
+  }
+  return res;
+}
 
 /* ================= CORS lock =================
    Every route above answers "Access-Control-Allow-Origin: *". This one wrapper replaces it, for every route, with the

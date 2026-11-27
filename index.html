@@ -1906,7 +1906,15 @@ window.__gzLN=function(id,fb){ try{ const k='gz_cn_'+((typeof currentUser!=='und
 /* display name for a person in any list: my nickname for them (set in chat info) > phone-book name > profile name */
 window.__gzDN=function(id,fb){ try{ if(id&&typeof chats!=='undefined'&&chats){ for(const k in chats){ const c=chats[k]; if(c&&!c.isGroup&&c.nicks&&c.nicks[id]&&(c.members||[]).indexOf(id)>-1) return c.nicks[id]; } } }catch(e){} return window.__gzLN(id,fb); };
 function colorFor(name){ const c=["#ff5c8a","#7b5cff","#3ea6ff","#25c17a","#ff9d3c","#e64ac9","#4dd0e1","#f6c744"]; let h=0; for(const ch of (name||"")) h=ch.charCodeAt(0)+((h<<5)-h); return c[Math.abs(h)%c.length]; }
+/* B2 videos are played through the cached video domain; if it is not reachable the player falls back to the original address */
+const GZ_VIDEO_OLD = 'https://arain-api.muhammadqasimishtiaq0604.workers.dev/v/', GZ_VIDEO_NEW = 'https://video.gupzy.com/v/';
+document.addEventListener('error', function(e){
+  try{ const v = e.target; if(!v || v.tagName !== 'VIDEO') return; const s = v.getAttribute('src') || '';
+    if(s.indexOf(GZ_VIDEO_NEW) === 0 && !v.__gzFb){ v.__gzFb = 1; const t = v.currentTime || 0; v.src = GZ_VIDEO_OLD + s.slice(GZ_VIDEO_NEW.length); v.load(); if(t) v.addEventListener('loadedmetadata', function(){ try{ v.currentTime = t; }catch(_){} }, {once:true}); v.play && v.play().catch(function(){}); e.stopImmediatePropagation(); }
+  }catch(_){}
+}, true);
 function optimizedVideoUrl(url){
+  if(url && url.indexOf(GZ_VIDEO_OLD) === 0) return GZ_VIDEO_NEW + url.slice(GZ_VIDEO_OLD.length);
   if(!url || !url.includes('/video/upload/')) return url;
   return url.replace('/video/upload/', '/video/upload/f_mp4,vc_h264,q_auto,w_720/');
 }
