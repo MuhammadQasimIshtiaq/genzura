@@ -27,7 +27,7 @@ const db = admin.firestore();
 const FV = admin.firestore.FieldValue;
 const s3 = new S3Client({
   region: REGION, endpoint: ENDPOINT, forcePathStyle: true,
-  credentials: { accessKeyId: process.env.B2_KEY_ID, secretAccessKey: process.env.B2_APP_KEY },
+  credentials: { accessKeyId: String(process.env.B2_KEY_ID).replace(/\s+/g, ''), secretAccessKey: String(process.env.B2_APP_KEY).replace(/\s+/g, '') },   /* a pasted secret often carries a hidden space or new line */
   requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
 });
 
