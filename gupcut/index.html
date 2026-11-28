@@ -194,18 +194,26 @@ function post(c,lt){const w=cv.width,h=cv.height,f=c.fx;f.forEach(n=>FXP[n]&&FXP
 function frame(c,lt){g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);const p=(hasPv&&c.tr!='None'&&lt<c.td)?lt/c.td:1;p<1?trans(c,p,lt):clip(c,lt);post(c,lt);GT=clips.slice(0,clips.indexOf(c)).reduce((a,x)=>a+len(x),0)+lt;drawL()}
 function draw(){if(playing)return;const c=clips[sel];g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);if(!c)return;hasPv=false;ci=sel;frame(c,+$('#sc').value)}
 function sk(v){if(playing)stop();const c=clips[sel];if(!c)return;if(c.type=='v')c.el.currentTime=c.in+v*c.speed;draw()}
-function go(i,off=0){clips.forEach(c=>c.type=='v'&&c.el.pause());ci=i;const c=clips[i];c.t0=performance.now()-off*1000;if(c.type=='v'){c.el.currentTime=c.in+off*c.speed;c.el.playbackRate=c.speed;c.gain.gain.value=c.vol;c.el.play().catch(()=>{})}}
+/* Clock follows the video, so a clip's sound is never skipped while it is still seeking/buffering */
+let LT=0,LM=0,LC=-1,REC=null;
+function sync(c){const v=c.el,n=performance.now(),dt=n-LT;LT=n;if(c.type!='v'||v.ended)return false;if(v.currentTime!=LC){LC=v.currentTime;LM=n}if(n-LM>4000)return false;
+ if(v.seeking||v.readyState<3){c.t0+=dt;return true}const p=(v.currentTime-c.in)/c.speed;if(Math.abs((n-c.t0)/1000-p)>.15)c.t0=n-Math.max(0,p)*1000;return false}
+function hold(w){if(M){if(w)M.el.pause();else if(M.el.paused)M.el.play().catch(()=>{})}if(expo&&REC){if(w&&REC.state=='recording')REC.pause();else if(!w&&REC.state=='paused')REC.resume()}}
+/* Seek the next clip early so it starts with sound immediately */
+function pre(left){const n=clips[ci+1];if(left<1.5&&n&&n.type=='v'&&!n.el.seeking&&Math.abs(n.el.currentTime-n.in)>.05)n.el.currentTime=n.in}
+function go(i,off=0){clips.forEach(c=>c.type=='v'&&c.el.pause());ci=i;const c=clips[i];c.t0=LT=LM=performance.now();c.t0-=off*1000;LC=-1;if(c.type=='v'){const t=c.in+off*c.speed;if(Math.abs(c.el.currentTime-t)>.05)c.el.currentTime=t;c.el.playbackRate=c.speed;c.gain.gain.value=c.vol;c.el.play().catch(()=>{})}}
 function play(i,cb,off=0){if(!clips.length)return;initAC();playing=true;endCb=cb;hasPv=false;$('#pp').textContent='⏸';go(i,off);if(M){M.el.currentTime=(clips.slice(0,i).reduce((a,x)=>a+len(x),0)+off)%(M.el.duration||1e9);M.el.play().catch(()=>{})}requestAnimationFrame(loop)}
 function stop(){playing=false;M&&M.el.pause();LY.forEach(l=>l.v&&l.el.pause());$('#pp').textContent='▶';clips.forEach(c=>c.type=='v'&&c.el.pause())}
-function loop(){if(!playing)return;let c=clips[ci],lt=(performance.now()-c.t0)/1000;
+function loop(){if(!playing)return;let c=clips[ci];const w=sync(c);hold(w);let lt=(performance.now()-c.t0)/1000;
  if(lt>=len(c)){pg.drawImage(cv,0,0);hasPv=true;if(ci+1>=clips.length){stop();const f=endCb;endCb=null;f&&f();draw();return}go(ci+1);c=clips[ci];lt=0}
+ pre(len(c)-lt);
  frame(c,lt);const el=clips.slice(0,ci).reduce((a,x)=>a+len(x),0)+lt;$('#tm').textContent=fmt(el)+' / '+fmt(tot());$('#tls').scrollLeft=el*PX;if(expo)$('#ex').textContent=Math.round(el/tot()*100)+'%';requestAnimationFrame(loop)}
 function tp(){if(playing){const c=clips[ci];if(c){const t=Math.min(len(c),Math.max(0,(performance.now()-c.t0)/1000));if(ci!=sel)sel=ci;$('#sc').max=len(c);$('#sc').value=t;stop();draw();strip();lf();rp();return}stop();draw();return}const i=Math.max(sel,0);let o=clips[i]?+$('#sc').value:0;if(clips[i]&&o>=len(clips[i])-.05)o=0;play(i,null,o)}
 async function save(b,n){try{if(typeof claude!='undefined'){const d=await claude.use('downloads');if(d){await d.save({filename:n,data:b});return}}}catch(e){if(e&&e.code=='declined')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
 function exp(){if(!clips.length||playing)return;initAC();const vs=cv.captureStream(30);dest.stream.getAudioTracks().forEach(t=>vs.addTrack(t));
  const mt=['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));if(!mt){alert('Export needs Chrome or a Chromium browser.');return}
- const rec=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:8e6}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ const rec=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:8e6}),ch=[];REC=rec;rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
  rec.onstop=async()=>{mon.gain.value=1;expo=false;$('#ex').textContent=gcOpener?'Done':'Export';await save(new Blob(ch,{type:mt}),'gupcut.'+(mt.includes('mp4')?'mp4':'webm'))};
  expo=true;mon.gain.value=0;rec.start();play(0,()=>setTimeout(()=>rec.stop(),300))}
 const PX=64,DK=()=>innerWidth>=900,esc=s=>s.replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),KEY={Filters:'filt',Effects:'fx',Transitions:'tr'},
