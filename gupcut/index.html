@@ -34,7 +34,7 @@ canvas{width:100%;height:100%;object-fit:contain;background:#000;display:block}
 .gd{flex:1;overflow-y:auto;padding:12px;min-height:0}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px}
 .tile{cursor:pointer;text-align:center;color:var(--mu);font-size:11px}.tile span{display:block;margin-top:4px}
 .th{aspect-ratio:1;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#f6a56b,#5b7db1 60%,#243b55);display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff}
-.th.no{background:var(--p2)}.th.T{background:linear-gradient(90deg,#f6a56b 50%,#243b55 50%)}.th.E{background:linear-gradient(135deg,#7c3aed,#22d3ee)}.th video,.th img{width:100%;height:100%;object-fit:cover}
+.th.no{background:var(--p2)}.th.T{background:linear-gradient(90deg,#f6a56b 50%,#243b55 50%)}.th.E{background:linear-gradient(135deg,#7c3aed,#22d3ee)}.th canvas,.th video,.th img{width:100%;height:100%;object-fit:cover}
 .tile.sel .th{outline:2px solid #fff}.tile.sel span{color:#fff}
 .addb,.bt button,.chip{background:var(--p2);border-radius:10px;padding:9px 13px;margin:0 6px 6px 0}.chip.on{background:var(--ac);color:#000}.addb{margin-bottom:12px}
 label{display:block;margin:10px 0}input[type=range]{width:100%;accent-color:var(--ac)}.ti{width:100%;padding:10px;border-radius:8px;border:0;background:var(--p2);color:var(--tx);font:inherit}
@@ -81,7 +81,7 @@ label{display:block;margin:10px 0}input[type=range]{width:100%;accent-color:var(
 .fab{position:absolute;right:18px;bottom:76px;z-index:2}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2a2a2e;color:#fff;padding:9px 16px;border-radius:20px;z-index:99;font-size:13px;display:none}
 @media(min-width:900px){.hm-main{max-width:640px;margin:0 auto;width:100%}}
-.tbb.bk{min-width:48px;background:var(--p2);border-radius:10px;margin-right:8px}.tbb.bk i{font-size:26px}.sheet{height:280px}
+.tbb.bk{min-width:48px;background:var(--p2);border-radius:10px;margin-right:8px}.tbb.bk i{font-size:26px}.app.pn .tl{display:none}.sheet{height:340px}@media(max-height:700px){.sheet{height:280px}}
 </style></head><body>
 <div id="home"><div class="hm-main">
 <div class="pg on" id="p-edit">
@@ -123,7 +123,7 @@ const len=c=>(c.out-c.in)/c.speed,tot=()=>clips.reduce((a,c)=>a+len(c),0);
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function initAC(){if(!AC){AC=new AudioContext();dest=AC.createMediaStreamDestination();mon=AC.createGain();mon.connect(AC.destination)}AC.resume()}
 function mk(o){const c=Object.assign({kf:[],op:100,zm:100,rot:0,px:0,py:0,fit:0,fl:0,ai:'None',ao:'None',in:0,speed:1,filt:'Original',br:100,co:100,sa:100,bl:0,hu:0,fx:[],tr:'None',td:.6,txt:'',tsz:56,ty:80,tc:'#ffffff',pop:1,vol:1,gs:0,se:0,iv:0,tp:0,font:'system-ui',tsy:'Classic'},o);
- if(c.type=='v'){const v=document.createElement('video');v.src=c.url;v.playsInline=true;v.preload='auto';v.onseeked=()=>{if(!playing)draw()};c.el=v;c.gain=AC.createGain();AC.createMediaElementSource(v).connect(c.gain);c.gain.connect(mon);c.gain.connect(dest);c.gain.gain.value=c.vol}
+ if(c.type=='v'){const v=document.createElement('video');v.src=c.url;v.playsInline=true;v.preload='auto';v.onseeked=v.onloadeddata=()=>{if(!playing)draw()};c.el=v;c.gain=AC.createGain();AC.createMediaElementSource(v).connect(c.gain);c.gain.connect(mon);c.gain.connect(dest);c.gain.gain.value=c.vol}
  else{const i=new Image();i.src=c.url;i.onload=()=>{if(!playing)draw()};c.el=i}
  thumb(c);return c}
 const isVid=f=>/^video/.test(f.type)||/\.(mp4|mov|webm|m4v|3gp|mkv)$/i.test(f.name||'');
@@ -198,19 +198,19 @@ function frame(c,lt){g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);const
 function draw(){if(playing)return;const c=clips[sel];g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);if(!c)return;hasPv=false;ci=sel;frame(c,+$('#sc').value)}
 function sk(v){if(playing)stop();const c=clips[sel];if(!c)return;if(c.type=='v')c.el.currentTime=c.in+v*c.speed;draw()}
 /* Clock follows the video, so a clip's sound is never skipped while it is still seeking/buffering */
-let LT=0,LM=0,LC=-1,REC=null;
+let LT=0,LM=0,LC=-1,REC=null,RAF=0;
 function sync(c){const v=c.el,n=performance.now(),dt=n-LT;LT=n;if(c.type!='v'||v.ended)return false;if(v.currentTime!=LC){LC=v.currentTime;LM=n}if(n-LM>4000)return false;
  if(v.seeking||v.readyState<3){c.t0+=dt;return true}const p=(v.currentTime-c.in)/c.speed;if(Math.abs((n-c.t0)/1000-p)>.15)c.t0=n-Math.max(0,p)*1000;return false}
 function hold(w){if(M){if(w)M.el.pause();else if(M.el.paused)M.el.play().catch(()=>{})}if(expo&&REC){if(w&&REC.state=='recording')REC.pause();else if(!w&&REC.state=='paused')REC.resume()}}
 /* Seek the next clip early so it starts with sound immediately */
 function pre(left){const n=clips[ci+1];if(left<1.5&&n&&n.type=='v'&&!n.el.seeking&&Math.abs(n.el.currentTime-n.in)>.05)n.el.currentTime=n.in}
 function go(i,off=0){clips.forEach(c=>c.type=='v'&&c.el.pause());ci=i;const c=clips[i];c.t0=LT=LM=performance.now();c.t0-=off*1000;LC=-1;if(c.type=='v'){const t=c.in+off*c.speed;if(Math.abs(c.el.currentTime-t)>.05)c.el.currentTime=t;c.el.playbackRate=c.speed;c.gain.gain.value=c.vol;c.el.play().catch(()=>{})}}
-function play(i,cb,off=0){if(!clips.length)return;initAC();playing=true;endCb=cb;hasPv=false;$('#pp').textContent='⏸';go(i,off);if(M){M.el.currentTime=(clips.slice(0,i).reduce((a,x)=>a+len(x),0)+off)%(M.el.duration||1e9);M.el.play().catch(()=>{})}requestAnimationFrame(loop)}
-function stop(){playing=false;M&&M.el.pause();LY.forEach(l=>l.v&&l.el.pause());$('#pp').textContent='▶';clips.forEach(c=>c.type=='v'&&c.el.pause())}
+function play(i,cb,off=0){if(!clips.length)return;PT++;initAC();playing=true;endCb=cb;hasPv=false;$('#pp').textContent='⏸';go(i,off);if(M){M.el.currentTime=(clips.slice(0,i).reduce((a,x)=>a+len(x),0)+off)%(M.el.duration||1e9);M.el.play().catch(()=>{})}RAF=requestAnimationFrame(loop)}
+function stop(){playing=false;cancelAnimationFrame(RAF);M&&M.el.pause();LY.forEach(l=>l.v&&l.el.pause());$('#pp').textContent='▶';clips.forEach(c=>c.type=='v'&&c.el.pause())}
 function loop(){if(!playing)return;let c=clips[ci];const w=sync(c);hold(w);let lt=(performance.now()-c.t0)/1000;
  if(lt>=len(c)){pg.drawImage(cv,0,0);hasPv=true;if(ci+1>=clips.length){stop();const f=endCb;endCb=null;f&&f();draw();return}go(ci+1);c=clips[ci];lt=0}
  pre(len(c)-lt);
- frame(c,lt);const el=clips.slice(0,ci).reduce((a,x)=>a+len(x),0)+lt;$('#tm').textContent=fmt(el)+' / '+fmt(tot());$('#tls').scrollLeft=el*PX;if(expo)$('#ex').textContent=Math.round(el/tot()*100)+'%';requestAnimationFrame(loop)}
+ frame(c,lt);const el=clips.slice(0,ci).reduce((a,x)=>a+len(x),0)+lt;$('#tm').textContent=fmt(el)+' / '+fmt(tot());$('#tls').scrollLeft=el*PX;if(expo)$('#ex').textContent=Math.round(el/tot()*100)+'%';RAF=requestAnimationFrame(loop)}
 function tp(){if(playing){const c=clips[ci];if(c){const t=Math.min(len(c),Math.max(0,(performance.now()-c.t0)/1000));if(ci!=sel)sel=ci;$('#sc').max=len(c);$('#sc').value=t;stop();draw();strip();lf();rp();return}stop();draw();return}const i=Math.max(sel,0);let o=clips[i]?+$('#sc').value:0;if(clips[i]&&o>=len(clips[i])-.05)o=0;play(i,null,o)}
 async function save(b,n){try{if(typeof claude!='undefined'){const d=await claude.use('downloads');if(d){await d.save({filename:n,data:b});return}}}catch(e){if(e&&e.code=='declined')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
@@ -221,7 +221,7 @@ function exp(){if(!clips.length||playing)return;initAC();const vs=cv.captureStre
  expo=true;mon.gain.value=0;rec.start();play(0,()=>setTimeout(()=>rec.stop(),300))}
 const PX=64,DK=()=>innerWidth>=900,esc=s=>s.replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),KEY={Filters:'filt',Effects:'fx',Transitions:'tr'},
 TIC={Media:'▣',Edit:'✂',Text:'T',Effects:'✦',Filters:'❂',Adjust:'☰',Transitions:'⇄',Audio:'♪',Ratio:'▭',Transform:'⤢',Animation:'◐',Stickers:'☺',Overlay:'▣',Layer:'▤'},
-MT=['Edit','Text','Stickers','Overlay','Transform','Animation','Effects','Filters','Adjust','Transitions','Audio','Ratio'],DT=['Media','Filters','Effects','Transitions','Animation','Stickers','Overlay'],
+MT=['Edit','Audio','Text','Effects','Overlay','Stickers','Transitions','Filters','Adjust','Animation','Transform','Ratio'],DT=['Media','Filters','Effects','Transitions','Animation','Stickers','Overlay'],
 GR={Filters:{Trending:['Vivid','Pop','Neon','Dream','Drama'],Classic:['Sepia','Vintage','Warm','Cool','Fade'],Mono:['Mono','Noir','Invert']},
 Effects:{Motion:['Shake','Pulse','Slow Zoom','Mirror'],Look:['Vignette','Grain','Letterbox'],Glitch:['Glitch','Flash']},
 Transitions:{Trending:['Fade','Slide Left','Zoom In','Spin','Pixelate'],Basic:['Slide Right','Slide Up','Cover','Wipe','Wipe Down'],Shape:['Circle','Blinds','Flip','Zoom Out'],Glitch:['Glitch','Blur Fade','Flash White','Dip Black']},Animation:{In:['Fade','Zoom In','Zoom Out','Slide','Rise','Spin'],Out:['Fade','Zoom In','Zoom Out','Slide','Rise','Spin']}};
@@ -256,7 +256,7 @@ let SEG=0,segBusy=0;const SG=document.createElement('canvas'),MK=document.create
 function segInit(){if(SEG)return;SEG=1;const sc=document.createElement('script');sc.src=MPU+'selfie_segmentation.js';sc.onload=()=>{const m=new SelfieSegmentation({locateFile:f=>MPU+f});m.setOptions({modelSelection:1});m.onResults(r=>{MK.width=r.segmentationMask.width;MK.height=r.segmentationMask.height;MK.getContext('2d').drawImage(r.segmentationMask,0,0);segBusy=0});SEG=m};sc.onerror=()=>{SEG=0};document.head.appendChild(sc)}
 const bgr=mode=>(t,w,h)=>{segInit();if(SEG&&SEG!==1&&!segBusy){segBusy=1;SG.width=w;SG.height=h;SG.getContext('2d').drawImage(cv,0,0);SEG.send({image:SG}).catch(()=>{segBusy=0})}
  if(!MK.width)return;snap(w,h);PC.width=w;PC.height=h;const p=PC.getContext('2d');p.drawImage(tm,0,0);p.globalCompositeOperation='destination-in';p.drawImage(MK,0,0,w,h);
- g.save();if(mode=='blur'){g.filter='blur(22px) brightness(.6)';g.drawImage(tm,0,0)}else{g.fillStyle=mode;g.fillRect(0,0,w,h)}g.restore();g.drawImage(PC,0,0)};
+ g.save();if(mode=='blur'){g.filter='blur(22px) brightness(.6)';g.drawImage(tm,0,0)}else if(typeof mode=='function')mode(t,w,h);else{g.fillStyle=mode;g.fillRect(0,0,w,h)}g.restore();g.drawImage(PC,0,0)};
 FXP['BG Blur']=bgr('blur');FXP['BG Black']=bgr('#000');FXP['BG Green']=bgr('#00c853');GR.Effects.AI=['BG Blur','BG Black','BG Green'];
 const RC={'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'n','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'n','ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n','प':'p','फ':'f','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'w','श':'sh','ष':'sh','स':'s','ह':'h'},NZ={'क':'q','ख':'kh','ग':'gh','ज':'z','ड':'r','ढ':'rh','फ':'f'},RV={'ा':'a','ि':'i','ी':'ee','ु':'u','ू':'oo','े':'e','ै':'ai','ो':'o','ौ':'au','ृ':'ri'},RI={'अ':'a','आ':'aa','इ':'i','ई':'ee','उ':'u','ऊ':'oo','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऑ':'o','ऋ':'ri'};
 function rU(t){return t.normalize('NFD').replace(/[\u0900-\u097F]+/g,w=>{const u=[];
@@ -272,7 +272,8 @@ function rU(t){return t.normalize('NFD').replace(/[\u0900-\u097F]+/g,w=>{const u
  let o='',pk=false;u.forEach((x,j)=>{let v=x.v;if(v===null){const nx=u[j+1];v=j==u.length-1||(j>0&&pk&&nx.v&&nx.v!=='')?'':'a'}pk=v!=='';o+=x.c+v+(x.x||'')});return o})}
 let FD=0,fdBusy=0,FB=[];const FG=document.createElement('canvas'),FPU='https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';
 function fdInit(){if(FD)return;FD=1;const sc=document.createElement('script');sc.src=FPU+'face_detection.js';sc.onload=()=>{const m=new FaceDetection({locateFile:f=>FPU+f});m.setOptions({model:'short',minDetectionConfidence:.5});m.onResults(r=>{FB=(r.detections||[]).map(d=>d.boundingBox);fdBusy=0});FD=m};sc.onerror=()=>{FD=0};document.head.appendChild(sc)}
-const face=mode=>(t,w,h)=>{fdInit();if(FD&&FD!==1&&!fdBusy){fdBusy=1;FG.width=w;FG.height=h;FG.getContext('2d').drawImage(cv,0,0);FD.send({image:FG}).catch(()=>{fdBusy=0})}
+function fdRun(w,h){fdInit();if(FD&&FD!==1&&!fdBusy){fdBusy=1;FG.width=w;FG.height=h;FG.getContext('2d').drawImage(cv,0,0);FD.send({image:FG}).catch(()=>{fdBusy=0})}}
+const face=mode=>(t,w,h)=>{fdRun(w,h);
  if(!FB.length)return;snap(w,h);FB.forEach(b=>{const bw=b.width*w*1.5,bh=b.height*h*1.6,bx=b.xCenter*w-bw/2,by=b.yCenter*h-bh/2;g.save();g.beginPath();g.ellipse(bx+bw/2,by+bh/2,bw/2,bh/2,0,0,7);g.clip();
   if(mode=='blur'){g.filter='blur(20px)';g.drawImage(tm,0,0)}else{PC.width=Math.max(2,bw/14|0);PC.height=Math.max(2,bh/14|0);PC.getContext('2d').drawImage(tm,bx,by,bw,bh,0,0,PC.width,PC.height);g.imageSmoothingEnabled=false;g.drawImage(PC,0,0,PC.width,PC.height,bx,by,bw,bh)}g.restore()})};
 FXP['Face Blur']=face('blur');FXP['Face Mosaic']=face('mosaic');GR.Effects.AI.push('Face Blur','Face Mosaic');
@@ -452,6 +453,52 @@ T('Glitch',{'Slice Cut':(e,w,h,k)=>{half2(e,k);slices(16,Math.sin(e*Math.PI)*300
 'TV Off':(e,w,h,k)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);const q=Math.abs(1-2*e);scaleAt(Math.min(1,q*3),q,w/2,h/2,e<.5?oldImg:k.cur)},
 'Wave Cut':(e,w,h,k)=>{half2(e,k);snap(w,h);g.fillStyle='#000';g.fillRect(0,0,w,h);const a=Math.sin(e*Math.PI)*90;for(let y=0;y<h;y+=6)g.drawImage(tm,0,y,w,6,Math.sin(y*.03+e*20)*a,y,w,6)}});
 })();
+/* ===== Effect groups (Video / Body / Photo / AI) ===== */
+const FXG={'Video effects':['Trending','Motion','Look','Glitch','Retro','Light','Split','Particles'],'Body effects':['Face'],'Photo effects':['Colour','Tint','Gradient','Frames'],'AI effects':['Background']},FXI={'Video effects':'🎬','Body effects':'😊','Photo effects':'🖼','AI effects':'🪄'};
+let fxg='Video effects';
+const cats=t=>t=='Effects'&&!DK()?FXG[fxg]:Object.keys(GR[t]);
+(()=>{
+const E=GR.Effects;E.Trending=['Zoom Punch','Beat Zoom','Shake','VHS','Heavy Glitch','Ghost Trail','Lens Flare','Bokeh','Red Hearts','Cinema Bars','Fade In Black','Camera Flash'];
+const TAU=Math.PI*2,em=(ch,x,y,s)=>{g.save();g.textAlign='center';g.textBaseline='middle';g.font=`${s}px serif`;g.fillStyle='#fff';g.fillText(ch,x,y);g.restore()};
+const onFace=fn=>(t,w,h)=>{fdRun(w,h);FB.forEach(b=>{g.save();fn(b.xCenter*w,b.yCenter*h,b.width*w,b.height*h,t,w,h);g.restore()})};
+const orbit=ch=>onFace((x,y,bw,bh,t)=>{for(let i=0;i<7;i++){const a=t*2.5+i*TAU/7;em(ch,x+Math.cos(a)*bw,y-bh*.65+Math.sin(a)*bh*.22,bw*.22)}});
+const face2={Sunglasses:onFace((x,y,bw,bh)=>em('🕶️',x,y-bh*.14,bw*.95)),Crown:onFace((x,y,bw,bh)=>em('👑',x,y-bh*.85,bw*.8)),
+'Heart Eyes':onFace((x,y,bw,bh,t)=>{const s=bw*.3*(1+.15*Math.sin(t*8));em('❤️',x-bw*.2,y-bh*.14,s);em('❤️',x+bw*.2,y-bh*.14,s)}),
+Halo:onFace((x,y,bw,bh,t)=>{g.strokeStyle='#ffe066';g.shadowColor='#ffd000';g.shadowBlur=25;g.lineWidth=bw*.07;g.beginPath();g.ellipse(x,y-bh*.95+Math.sin(t*3)*5,bw*.45,bh*.12,0,0,TAU);g.stroke()}),
+'Orbit Hearts':orbit('💖'),'Orbit Stars':orbit('⭐'),'Fire Head':onFace((x,y,bw,bh,t)=>{for(let i=-2;i<3;i++)em('🔥',x+i*bw*.22,y-bh*(.78-Math.abs(i)*.07)+Math.sin(t*12+i)*5,bw*.35)}),
+'Face Frame':onFace((x,y,bw,bh)=>{const a=bw*.7,b=bh*.75;g.strokeStyle='#22d3ee';g.lineWidth=5;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([i,j])=>{g.beginPath();g.moveTo(x+i*a-i*bw*.25,y+j*b);g.lineTo(x+i*a,y+j*b);g.lineTo(x+i*a,y+j*b-j*bh*.25);g.stroke()})}),
+'Face Spotlight':onFace((x,y,bw,bh,t,w,h)=>{const r=g.createRadialGradient(x,y,bw*.7,x,y,bw*2);r.addColorStop(0,'rgba(0,0,0,0)');r.addColorStop(1,'rgba(0,0,0,.85)');g.fillStyle=r;g.fillRect(0,0,w,h)}),
+'Big Head':onFace((x,y,bw,bh,t,w,h)=>{snap(w,h);const a=bw*.8,b=bh*.95;g.beginPath();g.ellipse(x,y,a*1.35,b*1.35,0,0,TAU);g.clip();g.drawImage(tm,x-a,y-b,a*2,b*2,x-a*1.35,y-b*1.35,a*2.7,b*2.7)})};
+Object.assign(FXP,face2);E.Face=['Face Blur','Face Mosaic',...Object.keys(face2)];
+const lg=cols=>(t,w,h)=>{const r=g.createLinearGradient(0,0,w,h);cols.forEach((c,i)=>r.addColorStop(i/(cols.length-1),c));g.fillStyle=r;g.fillRect(0,0,w,h)};
+const fl=f=>(t,w,h)=>{g.filter=f;g.drawImage(tm,0,0)};
+const bg={'BG Gray':fl('grayscale(1) brightness(.8)'),'BG Dim':fl('brightness(.3)'),'BG White':bgr('#fff'),'BG Blue':bgr('#1457ff'),
+'BG Sunset':bgr(lg(['#ff512f','#f09819','#dd2476'])),'BG Neon':bgr(lg(['#12002f','#ff0080','#00f0ff'])),
+'BG Stars':bgr((t,w,h)=>{lg(['#050520','#1b1464'])(t,w,h);g.fillStyle='#fff';ptc(90,(i,a,b,c)=>{g.globalAlpha=.4+.6*Math.abs(Math.sin(t*2+i));g.fillRect(a*w,b*h,2+c*3,2+c*3)})}),
+'BG Pixel':bgr((t,w,h)=>{const k=document.createElement('canvas');k.width=w/24|0;k.height=h/24|0;k.getContext('2d').drawImage(tm,0,0,k.width,k.height);g.imageSmoothingEnabled=false;g.drawImage(k,0,0,w,h)}),
+'BG Zoom':bgr((t,w,h)=>{const s=1.25+.15*Math.sin(t*2);g.filter='blur(4px)';g.drawImage(tm,w*(1-s)/2,h*(1-s)/2,w*s,h*s)})};
+bg['BG Gray']=bgr(bg['BG Gray']);bg['BG Dim']=bgr(bg['BG Dim']);
+Object.assign(FXP,bg);E.Background=['BG Blur','BG Black','BG Green',...Object.keys(bg)];delete E.AI;
+})();
+/* ===== Live previews inside the effect / filter / transition panels ===== */
+const PB=document.createElement('canvas');let pvi=0;
+function tilePaint(el){const c=clips[sel],k=el.dataset.k,n=el.dataset.n,o=el.firstChild,x=o.getContext('2d');if(!c||!(c.type=='v'?c.el.videoWidth:c.el.naturalWidth))return;
+ PB.width=cv.width;PB.height=cv.height;PB.getContext('2d').drawImage(cv,0,0);
+ const keep={fx:c.fx,tr:c.tr,filt:c.filt,ai:c.ai,ao:c.ao,txt:c.txt},t=(performance.now()/1000)%2.4,bg=()=>{g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height)};
+ g.save();try{c.txt='';bg();
+  if(k=='Transitions'){c.fx=[];clip(c,0);pg.save();pg.filter='hue-rotate(150deg) brightness(.65)';pg.drawImage(cv,0,0);pg.restore();bg();c.tr=n;const p=Math.min(1,t/1.6);p<1?trans(c,p,0):clip(c,0)}
+  else if(k=='Filters'){c.fx=[];c.filt=n;clip(c,0)}
+  else if(k=='Animation'){c.fx=[];const out=(tabi.Animation||'In')=='Out',q=Math.min(.6,t*.5);c.ai=out?'None':n;c.ao=out?n:'None';clip(c,out?Math.max(0,len(c)-.6+q):q)}
+  else{c.fx=[n];clip(c,t);post(c,t)}
+  const z=Math.min(o.width/cv.width,o.height/cv.height);x.fillStyle='#000';x.fillRect(0,0,o.width,o.height);
+  /* fill the square tile; frame style effects are shown whole */
+  if(k=='Effects'&&GR.Effects.Frames.includes(n))x.drawImage(cv,(o.width-cv.width*z)/2,(o.height-cv.height*z)/2,cv.width*z,cv.height*z);
+  else{const s=Math.min(cv.width,cv.height);x.drawImage(cv,(cv.width-s)/2,(cv.height-s)/2,s,s,0,0,o.width,o.height)}
+  el.dataset.d=1}catch(e){el.dataset.d=1}finally{g.restore();Object.assign(c,keep);g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.filter='none';g.drawImage(PB,0,0);g.restore()}}
+function tileLoop(){let n=0;if(!playing&&!expo&&!document.hidden){const box=document.getElementById('gd');if(box){const r=box.getBoundingClientRect(),L=[...box.querySelectorAll('.th.P')].filter(e=>{const q=e.getBoundingClientRect();return q.height&&q.bottom>r.top&&q.top<r.bottom});n=L.length;if(n)tilePaint(L.find(e=>!e.dataset.d)||L[pvi++%n])}}
+ setTimeout(()=>requestAnimationFrame(tileLoop),n?30:250)}
+requestAnimationFrame(tileLoop);
+let PT=0;
 let tool=null,dt='Filters',tabi={},q='',pgm=0;
 const sc2=x=>requestAnimationFrame(()=>{pgm=1;$('#tls').scrollLeft=x;setTimeout(()=>pgm=0,90)});
 function pick(i){if(playing)stop();sel=i;sl=-1;const c=clips[i];$('#sc').max=len(c);$('#sc').value=0;sk(0);ui();sc2(clips.slice(0,i).reduce((a,x)=>a+len(x),0)*PX)}
@@ -466,32 +513,37 @@ function props(t){const c=clips[sel],v=c.type=='v';if(t=='Speed')return v?R('Spe
  if(t=='Transform')return R('Scale %','zm',20,300,1)+R('Rotate °','rot',-180,180,1)+R('Position X','px',-100,100,1)+R('Position Y','py',-100,100,1)+R('Opacity %','op',0,100,1)+kfui(c,'c')+'<div class="bt"><button onclick="S(\'fl\',clips[sel].fl?0:1)">⇋ Flip</button><button onclick="S(\'fit\',clips[sel].fit?0:1)">▭ Fit + blur / Fill</button></div>';if(t=='Adjust')return R('Brightness %','br',20,200,1)+R('Contrast %','co',20,200,1)+R('Saturation %','sa',0,300,1)+R('Blur (px)','bl',0,12,.5)+R('Hue (°)','hu',-180,180,1)+R('Warmth','tp',-100,100,1)+R('Grayscale %','gs',0,100,1)+R('Sepia %','se',0,100,1)+R('Invert %','iv',0,100,1)+'<button class="chip" onclick="rl()">🎲 Random look</button><button class="chip" onclick="ae()">✨ Auto enhance (AI)</button>';
  if(t=='Text')return'<button class="addb" onclick="addL({ty:\'t\',txt:\'Your text\',sz:10})">＋ Add text layer</button><button class="addb" onclick="$(\'#fs\').click()" style="margin-left:6px">⌁ Import subtitles (.srt)</button><button class="addb" onclick="acap(this)" style="margin-left:6px">✨ Auto captions (AI)</button>'+`<input type="text" class="ti" placeholder="Tap to add text" value="${esc(c.txt)}" oninput="S('txt',this.value)">`+R('Size','tsz',20,140,2)+R('Position (down %)','ty',5,95,1)+`<label>Colour <input type="color" value="${c.tc}" oninput="S('tc',this.value)"> <input type="checkbox" ${c.pop?'checked':''} onchange="S('pop',this.checked?1:0)"> Pop-in</label>`+['Classic','Box','Neon','Outline','Shadow'].map(s=>`<button class="chip ${c.tsy==s?'on':''}" onclick="S('tsy','${s}',1)">${s}</button>`).join('')+'<br>'+[['Default','system-ui'],['Impact','Impact,sans-serif'],['Serif','Georgia,serif'],['Script','cursive'],['Mono','monospace']].map(([n,f])=>`<button class="chip ${c.font==f?'on':''}" onclick="S('font','${f}',1)">${n}</button>`).join('');
  return mus()+(v?R('Clip volume (×)','vol',0,2,.05):'')}
-function grid(t){const c=clips[sel],g0=GR[t],k=kk(t),ks=Object.keys(g0),l=q?[...new Set(Object.values(g0).flat())].filter(x=>x.toLowerCase().includes(q.toLowerCase())):g0[tabi[t]||ks[0]];
+function grid(t){const c=clips[sel],g0=GR[t],k=kk(t),ks=cats(t),l=q?[...new Set(ks.flatMap(z=>g0[z]))].filter(x=>x.toLowerCase().includes(q.toLowerCase())):g0[ks.includes(tabi[t])?tabi[t]:ks[0]];
  const on=x=>c&&(k=='fx'?c.fx.includes(x):c[k]==x),none=c&&(k=='fx'?!c.fx.length:c[k]==(k=='filt'?'Original':'None'));
- return`<div class="bt"><button onclick="pk('${t}','Random')">🎲 Random</button><button onclick="al('${t}')">⧉ Apply to all</button></div>${t=='Transitions'&&c?`<label>Duration <input type="range" min=".2" max="2" step=".1" value="${c.td}" oninput="clips[sel].td=+this.value"></label>`:''}<div class="grid"><div class="tile ${none?'sel':''}" onclick="pk('${t}','')"><div class="th no">⊘</div><span>None</span></div>${l.map(x=>`<div class="tile ${on(x)?'sel':''}" onclick="pk('${t}','${x}')"><div class="th ${t[0]}" style="${t=='Filters'?'filter:'+FI[x]:''}">${t=='Transitions'?'⇄':t=='Effects'?'✦':t=='Animation'?'◐':''}</div><span>${x}</span></div>`).join('')}</div>`}
+ return`${t=='Effects'&&ks[0]=='Face'?'<p class="mu" style="margin:0 0 8px">Face effects show when a human face is visible.</p>':''}<div class="bt"><button onclick="pk('${t}','Random')">🎲 Random</button><button onclick="al('${t}')">⧉ Apply to all</button></div>${t=='Transitions'&&c?`<label>Duration <input type="range" min=".2" max="2" step=".1" value="${c.td}" oninput="clips[sel].td=+this.value"></label>`:''}<div class="grid"><div class="tile ${none?'sel':''}" onclick="pk('${t}','')"><div class="th no">⊘</div><span>None</span></div>${l.map(x=>`<div class="tile ${on(x)?'sel':''}" onclick="pk('${t}','${x}')"><div class="th P" data-k="${t}" data-n="${x}"><canvas width="144" height="144"></canvas></div><span>${x}</span></div>`).join('')}</div>`}
 function al(t){const c=clips[sel],k=kk(t);if(!c)return;clips.forEach(x=>{x[k]=k=='fx'?[...c.fx]:c[k]});ui();draw()}
 function rl(){const c=clips[sel];if(!c)return;c.br=80+Math.random()*50|0;c.co=80+Math.random()*70|0;c.sa=60+Math.random()*160|0;c.hu=Math.random()*360-180|0;c.tp=Math.random()*120-60|0;ui();draw()}
 async function vo(b){if(window.VR){window.VR.stop();return}try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),r=new MediaRecorder(st),ch=[];window.VR=r;b.textContent='⏹ Stop recording';r.ondataavailable=e=>ch.push(e.data);r.onstop=()=>{st.getTracks().forEach(t=>t.stop());window.VR=0;$('#fa').onchange({target:{files:[new File(ch,'Voiceover.webm',{type:'audio/webm'})]}});M.el.loop=false};r.start()}catch(e){alert('Microphone permission needed')}}
-function pk(t,x){const c=clips[sel];if(!c)return;if(x=='Random'){const p=[].concat(...Object.values(GR[t]));x=p[Math.random()*p.length|0]}const k=kk(t);
+function pk(t,x){const c=clips[sel];if(!c)return;if(playing)stop();if(x=='Random'){const p=cats(t).flatMap(z=>GR[t][z]);x=p[Math.random()*p.length|0]}const k=kk(t);
  if(k=='fx'){if(!x)c.fx=[];else{const i=c.fx.indexOf(x);i<0?c.fx.push(x):c.fx.splice(i,1)}}else c[k]=x||(k=='filt'?'Original':'None');
- $('#gd').innerHTML=grid(t);strip();draw();if(k=='tr'&&x&&sel>0)play(sel-1)}
+ $('#gd').innerHTML=grid(t);strip();draw();if(!x||(k=='tr'&&!sel)||(k=='fx'&&!c.fx.includes(x)))return;
+ /* short preview on the main screen */
+ const lead=k=='tr'?Math.max(0,len(clips[sel-1])-1):0;k=='tr'?play(sel-1,null,lead):play(sel);const id=PT;setTimeout(()=>{if(playing&&id==PT){stop();sk(+$('#sc').value)}},(k=='tr'?c.td+1.8:2.5)*1000)}
 const ok='<button class="ok" onclick="okc()">✓</button>';
 function sheet(t){const c=clips[sel],d=DK();
  if(t=='Layer')return`<div class="sh1"><b>Layer</b>${ok}</div><div class="gd">${lprops()}</div>`;
  if(t=='Stickers')return`<div class="sh1"><b>Stickers</b>${d?'':ok}</div><div class="gd"><div class="grid">${Array.from(EM).map(x=>`<div class="tile" onclick="addL({ty:'s',txt:'${x}',sz:20})"><div class="th E" style="font-size:30px">${x}</div></div>`).join('')}</div></div>`;
  if(t=='Overlay')return`<div class="sh1"><b>Overlay</b>${d?'':ok}</div><div class="gd"><button class="addb" onclick="$('#fo').click()">＋ Import photo / video overlay</button><p class="mu">Overlays sit on top of your video. Drag a bar in the timeline to move it, drag its edges to trim.</p></div>`;
  if(t=='Media')return`<div class="gd"><button class="addb" onclick="$('#f').click()">＋ Import media</button><div class="grid">${clips.map((x,i)=>`<div class="tile ${i==sel?'sel':''}" onclick="pick(${i})"><div class="th">${x.ths&&x.ths[0]?`<img src="${x.ths[0]}">`:''}</div><span>${i+1} · ${len(x).toFixed(1)}s</span></div>`).join('')}</div></div>`;
- if(GR[t]){const ks=Object.keys(GR[t]);return`<div class="sh1"><input class="srch" placeholder="Search ${t.toLowerCase()}" value="${esc(q)}" oninput="q=this.value;$('#gd').innerHTML=grid('${t}')">${d?'':ok}</div><div class="gt">${ks.map(k=>`<button class="${(tabi[t]||ks[0])==k?'on':''}" onclick="tabi['${t}']='${k}';q='';lf()">${k}</button>`).join('')}</div><div class="gd" id="gd">${grid(t)}</div>`}
+ if(GR[t]){const ks=cats(t),on=ks.includes(tabi[t])?tabi[t]:ks[0];return`<div class="sh1"><input class="srch" placeholder="Search ${t.toLowerCase()}" value="${esc(q)}" oninput="q=this.value;$('#gd').innerHTML=grid('${t}')">${d?'':ok}</div><div class="gt">${ks.map(k=>`<button class="${on==k?'on':''}" onclick="tabi['${t}']='${k}';q='';lf()">${k}</button>`).join('')}</div><div class="gd" id="gd">${grid(t)}</div>`}
  return`<div class="sh1"><b>${t}</b>${ok}</div><div class="gd">${t=='Ratio'?ratio():c?props(t):'<span class="mu">Add a clip first</span>'}</div>`}
 function ot(x){if(!DK()&&x=='Edit'){if(!clips.length){alert('Import a clip first');return}sub=1;tool=null;lf();return}if(DK()){if(!DT.includes(x))return;dt=x}else{tool=x;pnl=SUBS(x)?0:1}q='';lf()}
 let pnl=0;
 function okc(){if(SUBS(tool))pnl=0;else tool=null;lf()}
 function SUBS(t){const g=k=>`tabi['${t}']='${k}';pnl=1;lf()`;
+ if(t=='Effects')return Object.keys(FXG).map(n=>[FXI[n],n,`fxg='${n}';q='';pnl=1;lf()`]);
  if(GR[t])return Object.keys(GR[t]).map(k=>['✦',k,g(k)]);
  if(t=='Text')return[['A+','Add text',"if(!clips.length){alert('Import a clip first');return}addL({ty:'t',txt:'Your text',sz:10});pnl=1;lf()"],['CC','Auto captions',"acap(this)"],['⌁','Import .srt',"$('#fs').click()"],['Aa','Style',"pnl=1;lf()"]];
  if(t=='Audio')return[['♪','Sounds',"$('#fa').click()"],['🎚','Volume',"pnl=1;lf()"],['♫','Beat sync',"bsync(this)"]];
  return null}
 function lf(){const d=DK(),t=d?dt:tool,sm=!d&&t&&!pnl&&SUBS(t),op=t&&!sm;$('#lf').className='left'+(op?' open':'');
+ /* like phone editors: effect panels take the timeline's place so the video stays big */
+ document.querySelector('.app').classList.toggle('pn',!!(op&&!d&&GR[t]));
  $('#tb').innerHTML=sm?`<button class="tbb bk" onclick="tool=null;lf()"><i>‹</i></button>`+SUBS(t).map(([i,n,f])=>`<button class="tbb" onclick="${f.replace(/"/g,'&quot;')}"><i>${i}</i>${n}</button>`).join(''):(!d&&sub&&!t)?`<button class="tbb" onclick="sub=0;lf()"><i>‹</i>Back</button>`+EDT.map(([i,n,f])=>`<button class="tbb" onclick="${f}"><i>${i}</i>${n}</button>`).join(''):(d?DT:MT).map(x=>`<button class="tbb${d&&x==dt?' on':''}" onclick="ot('${x}')"><i>${TIC[x]}</i>${x}</button>`).join('');
  $('#sh').innerHTML=op?sheet(t):''}
 function rp(){const e=$('#rp');if(!DK()){e.innerHTML='';return}const c=clips[sel];e.innerHTML='<h3>Details</h3><h4>Canvas</h4>'+ratio()+(sl>=0?'<h4>Layer</h4>'+lprops():'')+(c?['Edit','Transform','Adjust','Text','Audio'].map(t=>`<h4>${t}</h4>`+props(t)).join(''):'<p class="mu">Import a clip to edit it.</p>')}
