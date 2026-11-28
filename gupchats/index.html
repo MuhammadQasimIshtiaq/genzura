@@ -1626,7 +1626,7 @@ function renderMenu(){
   $('mOut').onclick=signOut;
   $('mSet').onclick=openSettings;
   $('mMesh').onclick=function(){ var ok=false; try{ ok=!!(window.AndroidAuth && window.AndroidAuth.openMeshApp && window.AndroidAuth.openMeshApp()); }catch(e){} if(!ok) alert('Gupmesh app is not installed on this phone'); };
-  $('mCut').onclick=function(){ var u='https://gupzy.com/gupcut/'; try{ if(window.AndroidAuth && window.AndroidAuth.openExternal){ window.AndroidAuth.openExternal(u); return; } }catch(e){} window.open(u,'_blank'); };
+  $('mCut').onclick=function(){ var u='https://gupcut.gupzy.com/'; try{ if(window.AndroidAuth && window.AndroidAuth.openExternal){ window.AndroidAuth.openExternal(u); return; } }catch(e){} window.open(u,'_blank'); };
   $('mGz').onclick=function(){ var u='https://gupzy.com/'; try{ if(window.AndroidAuth && window.AndroidAuth.openExternal){ window.AndroidAuth.openExternal(u); return; } }catch(e){} window.open(u,'_blank'); };
 }
 /* ---------------- banner ad (Android app only: needs window.AndroidAdBridge) ---------------- */

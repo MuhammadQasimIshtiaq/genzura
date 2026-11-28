@@ -849,7 +849,7 @@ function sheet(items){
 }
 el('stNav').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; S.tab=b.dataset.t; render(); el('stBody').scrollTop=0; });
 el('stPlus').addEventListener('click',()=>openArainTube(''));
-el('stCut').addEventListener('click',()=>openExternal('https://gupzy.com/gupcut/'));
+el('stCut').addEventListener('click',()=>openExternal('https://gupcut.gupzy.com/'));
 el('stAvBtn').addEventListener('click',()=>sheet([
   { label:'Open Gupzy', fn:()=>openArainTube('') },
   { label:(document.documentElement.dataset.theme==='dark'?'Light theme':'Dark theme'), fn:toggleTheme },

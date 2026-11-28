@@ -1,6 +1,6 @@
 /* Gupcut link: "Edit in Gupcut" for Gupzy uploads. Opens the editor with the picked video and gets the edited file back. */
 (function(){
-  var URLG='https://gupzy.com/gupcut/', ORIGIN='https://gupzy.com';
+  var URLG='https://gupcut.gupzy.com/', ORIGIN='https://gupcut.gupzy.com';
   function open(files){
     return new Promise(function(done){
       var w=null;try{w=window.open(URLG,'gupcut');}catch(e){}
