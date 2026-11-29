@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en"><head>
+<script src="/gz-security.js"></script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gupcut – Video Editor</title>
 <link rel="icon" type="image/png" href="favicon-48.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -288,7 +289,7 @@ function exp(){if(!clips.length||playing)return;initAC();const vs=cv.captureStre
  const rec=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:8e6}),ch=[];REC=rec;rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
  rec.onstop=async()=>{mon.gain.value=1;expo=false;$('#ex').textContent=gcOpener?'Done':'Export';await save(new Blob(ch,{type:mt}),'gupcut.'+(mt.includes('mp4')?'mp4':'webm'))};
  expo=true;mon.gain.value=0;rec.start();play(0,()=>setTimeout(()=>rec.stop(),300))}
-const PX=64,DK=()=>innerWidth>=900,esc=s=>s.replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),KEY={Filters:'filt',Effects:'fx',Transitions:'tr'},
+const PX=64,DK=()=>innerWidth>=900,esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';'),KEY={Filters:'filt',Effects:'fx',Transitions:'tr'},
 TIC={Media:'▣',Edit:'✂',Text:'T',Effects:'✦',Filters:'❂',Adjust:'☰',Transitions:'⇄',Audio:'♪',Ratio:'▭',Transform:'⤢',Mask:'◓',Animation:'◐',Stickers:'☺',Overlay:'▣',Layer:'▤'},
 MT=['Edit','Audio','Text','Effects','Overlay','Stickers','Transitions','Filters','Adjust','Animation','Transform','Mask','Ratio'],DT=['Media','Filters','Effects','Transitions','Animation','Stickers','Overlay'],
 GR={Filters:{Trending:['Vivid','Pop','Neon','Dream','Drama'],Classic:['Sepia','Vintage','Warm','Cool','Fade'],Mono:['Mono','Noir','Invert']},

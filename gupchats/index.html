@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="/gz-security.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
@@ -3444,7 +3445,7 @@ window.gcPm={active:active,sheet:sheetOpen};
 (function(){
 var ADMIN='zLq96Q4K6iNJoUHDxrE0GwBL1vk1', unsub=null, ov=null, bar=null;
 function fsdb(){ try{ return firebase.firestore(); }catch(e){ return null; } }
-function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]}); }
 function show(d, isAdmin){
   if(!ov){
     ov=document.createElement('div'); ov.id='gzFreezeOv';
