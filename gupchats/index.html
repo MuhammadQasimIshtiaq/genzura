@@ -1514,7 +1514,7 @@ function pvSet(id,txt){ var e2=$('chatList').querySelector('[data-pv="'+id+'"]')
 function tmpTag(c){ if(!(c.isTemp && c.expiresAt)) return ''; var m=Math.max(1,Math.ceil((c.expiresAt-Date.now())/60000)); return '<span class="tmp">⏳ '+(m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m')+'</span>'; }
 function grpSender(c,uid){ if(uid===me.uid) return 'You'; var i=(c.info&&c.info[uid])||chInfo.get(uid)||{}; return String(i.name||'Someone').split(/\s+/)[0]; }
 function fillPreview(c){
-  var el=$('chatList').querySelector('[data-pv="'+c.id+'"]'); if(!el) return;
+  var el=$('chatList').querySelector('[data-pv="'+esc(c.id)+'"]'); if(!el) return;
   var t=c.lastType||'text', pre=(c.lastFrom===me.uid?'You: ':'');
   if(c.isGroup){ pre = c.lastFrom ? (grpSender(c,c.lastFrom)+': ') : ''; }
   if(t==='image'){ el.textContent=pre+'\uD83D\uDCF7 Photo'; return; }

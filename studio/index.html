@@ -611,11 +611,11 @@ function dash(){
   h += '<div class="st-row" style="margin-top:12px"><div class="st-card"><div class="st-k">Likes</div><div class="st-big">'+nf(t.likes)+'</div><div class="st-sub">All time</div></div><div class="st-card"><div class="st-k">Comments</div><div class="st-big">'+nf(t.comments)+'</div><div class="st-sub">All time</div></div></div>';
   h += '</div><div class="st-sec sl"><h2>Latest post</h2>';
   if(last){
-    h += '<div class="st-card" data-open="'+last.id+'" style="cursor:pointer"><div class="st-vrow" style="border:0;padding-top:0">'+pthumb(last)+'<div class="st-vt"><b>'+E(ptitle(last))+'</b><span>'+ago(last.createdAt)+'</span></div></div>'
+    h += '<div class="st-card" data-open="'+E(last.id)+'" style="cursor:pointer"><div class="st-vrow" style="border:0;padding-top:0">'+pthumb(last)+'<div class="st-vt"><b>'+E(ptitle(last))+'</b><span>'+ago(last.createdAt)+'</span></div></div>'
       + '<div style="display:flex;gap:22px;padding:10px 0;border-top:1px solid var(--border);font-size:16px"><span>&#128077; '+nf(last.likesCount)+'</span><span>&#128172; '+nf(last.commentsCount)+'</span></div>'
       + '<div class="st-line" style="font-size:15px;color:var(--text)"><span>Ranking by likes</span><span>'+rank+' of '+P.length+'</span></div><div class="st-sub" style="margin-top:8px">Tap to see this post\'s analytics</div></div>';
   } else h += '<div class="st-empty">No posts yet. Share your first post on Gupzy!</div>';
-  h += '</div><div class="st-sec stp"><h2>Top posts</h2><div class="st-card"><div class="st-k">Likes &middot; All time</div>'+(top.length ? top.map(v=>'<div class="st-vrow" data-open="'+v.id+'" style="cursor:pointer">'+pthumb(v)+'<div class="st-vt"><b>'+E(ptitle(v))+'</b></div><b>'+nf(v.likesCount)+'</b></div>').join('') : '<div class="st-empty">Nothing yet</div>')+'</div>';
+  h += '</div><div class="st-sec stp"><h2>Top posts</h2><div class="st-card"><div class="st-k">Likes &middot; All time</div>'+(top.length ? top.map(v=>'<div class="st-vrow" data-open="'+E(v.id)+'" style="cursor:pointer">'+pthumb(v)+'<div class="st-vt"><b>'+E(ptitle(v))+'</b></div><b>'+nf(v.likesCount)+'</b></div>').join('') : '<div class="st-empty">Nothing yet</div>')+'</div>';
   h += '</div><div class="st-sec scm"><h2>Comments</h2><div class="st-card"><div class="st-k">Comments on your posts</div><div class="st-big">'+nf(t.comments)+'</div><button class="st-btn" data-go="community">View all</button></div></div></div>';
   return h;
 }
@@ -623,7 +623,7 @@ function content(){
   const ct=S.ct;
   let h='<div class="st-tabs">'+[['posts','Posts'],['reels','Reels']].map(x=>'<button data-ct="'+x[0]+'" class="'+(ct===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</div>';
   if(ct==='reels') return h+soon('&#127910;','Reels','Reels management and analytics are on the way. You will be able to see how every reel performs right here.');
-  const row=v=>'<div class="st-vrow" data-open="'+v.id+'" style="cursor:pointer">'+pthumb(v)+'<div class="st-vt"><b>'+E(ptitle(v))+'</b><span>&#128077; '+nf(v.likesCount)+' &nbsp; &#128172; '+nf(v.commentsCount)+'</span><br><span>'+ago(v.createdAt)+(v.isVid?'<i class="st-badge">Video</i>':'')+'</span></div><button class="st-dots" data-menu="'+v.id+'">&#8942;</button></div>';
+  const row=v=>'<div class="st-vrow" data-open="'+E(v.id)+'" style="cursor:pointer">'+pthumb(v)+'<div class="st-vt"><b>'+E(ptitle(v))+'</b><span>&#128077; '+nf(v.likesCount)+' &nbsp; &#128172; '+nf(v.commentsCount)+'</span><br><span>'+ago(v.createdAt)+(v.isVid?'<i class="st-badge">Video</i>':'')+'</span></div><button class="st-dots" data-menu="'+E(v.id)+'">&#8942;</button></div>';
   h+='<h2>Posts <span class="st-badge">'+S.posts.length+'</span></h2><div class="st-card">'+(S.posts.length?S.posts.map(row).join(''):'<div class="st-empty">No posts yet</div>')+'</div>';
   return h;
 }
@@ -637,14 +637,14 @@ function analytics(){
     h+=metric('Comments', nf(t.comments), '+'+nf(sum(cS))+' in last 28 days', cS, NOTE);
   } else if(S.at==='content'){
     const mx=Math.max(1,...S.posts.map(v=>v.likesCount||0));
-    h+='<div class="st-card"><div class="st-k">Your posts &middot; All time</div><table><tr><th>Post</th><th>Likes</th><th>Cmts</th></tr>'+(S.posts.map(v=>'<tr data-open="'+v.id+'" style="cursor:pointer"><td>'+E(ptitle(v))+'<div class="st-bar"><i style="width:'+Math.round((v.likesCount||0)/mx*100)+'%"></i></div></td><td>'+nf(v.likesCount)+'</td><td>'+nf(v.commentsCount)+'</td></tr>').join('')||'<tr><td colspan="3" class="st-empty">No posts yet</td></tr>')+'</table></div>';
+    h+='<div class="st-card"><div class="st-k">Your posts &middot; All time</div><table><tr><th>Post</th><th>Likes</th><th>Cmts</th></tr>'+(S.posts.map(v=>'<tr data-open="'+E(v.id)+'" style="cursor:pointer"><td>'+E(ptitle(v))+'<div class="st-bar"><i style="width:'+Math.round((v.likesCount||0)/mx*100)+'%"></i></div></td><td>'+nf(v.likesCount)+'</td><td>'+nf(v.commentsCount)+'</td></tr>').join('')||'<tr><td colspan="3" class="st-empty">No posts yet</td></tr>')+'</table></div>';
   } else if(S.at==='audience'){
     const recent=[...S.subs].sort((a,b)=>ms(b.joinedAt)-ms(a.joinedAt)), n7=recent.filter(s=>Date.now()-ms(s.joinedAt)<7*DAY).length;
     h+='<div class="st-row"><div class="st-card"><div class="st-k">Followers</div><div class="st-big">'+nf(t.followers)+'</div></div><div class="st-card"><div class="st-k">New &middot; 7 days</div><div class="st-big">+'+nf(n7)+'</div></div></div><div style="height:12px"></div>'+metric('New followers','+'+nf(sum(sS)),'Last 28 days',sS)+'<div class="st-card"><div class="st-k">Latest followers</div><div id="stRecentF"><div class="st-empty">Loading…</div></div></div>';
     setTimeout(()=>recentFollowers(recent.slice(0,10)),0);
   } else {
     const byL=[...S.posts].sort((a,b)=>(b.likesCount||0)-(a.likesCount||0)).slice(0,5), byC=[...S.posts].sort((a,b)=>(b.commentsCount||0)-(a.commentsCount||0)).slice(0,5);
-    const rows=(arr,k)=>arr.length?arr.map((v,i)=>'<div class="st-vrow" data-open="'+v.id+'" style="cursor:pointer"><b style="width:20px;color:var(--text-dim)">'+(i+1)+'</b>'+pthumb(v)+'<div class="st-vt"><b>'+E(ptitle(v))+'</b></div><b>'+nf(v[k])+'</b></div>').join(''):'<div class="st-empty">Nothing yet</div>';
+    const rows=(arr,k)=>arr.length?arr.map((v,i)=>'<div class="st-vrow" data-open="'+E(v.id)+'" style="cursor:pointer"><b style="width:20px;color:var(--text-dim)">'+(i+1)+'</b>'+pthumb(v)+'<div class="st-vt"><b>'+E(ptitle(v))+'</b></div><b>'+nf(v[k])+'</b></div>').join(''):'<div class="st-empty">Nothing yet</div>';
     h+='<div class="st-card"><div class="st-k">Most liked</div>'+rows(byL,'likesCount')+'</div><div class="st-card"><div class="st-k">Most commented</div>'+rows(byC,'commentsCount')+'</div>';
   }
   return h;

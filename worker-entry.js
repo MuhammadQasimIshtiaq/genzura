@@ -1,6 +1,24 @@
 /* Cloudflare Workers entry: serves the static site (index.html etc.) and replaces the Netlify _redirects proxy rules. */
+/* security headers for every page (same values as the _headers file) */
+const SEC = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000',
+  'Content-Security-Policy': "frame-ancestors 'self' https://gupzy.com https://*.gupzy.com; object-src 'none'; base-uri 'self'",
+};
+
 export default {
   async fetch(request, env) {
+    const res = await route(request, env);
+    /* Google sign-in pages and redirects are passed through untouched */
+    if (new URL(request.url).pathname.startsWith('/__/') || res.status >= 300) return res;
+    const out = new Response(res.body, res);
+    for (const k in SEC) out.headers.set(k, SEC[k]);
+    return out;
+  }
+};
+
+async function route(request, env) {
     const url = new URL(request.url);
     const p = url.pathname;
 
@@ -36,5 +54,4 @@ export default {
       return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } });
     }
     return env.ASSETS.fetch(request);
-  }
-};
+}

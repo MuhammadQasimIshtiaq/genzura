@@ -24,6 +24,8 @@ service cloud.firestore {
     function changed()  { return request.resource.data.diff(resource.data).affectedKeys(); }
     // numeric change of a counter field (missing field = 0)
     function delta(f)   { return request.resource.data.get(f, 0) - resource.data.get(f, 0); }
+    // document id chosen by the phone: letters, numbers, _ . : - only (an id with quotes / < > could inject HTML)
+    function okId(i) { return i.matches('[A-Za-z0-9_.:-]{1,300}'); }
     function isStr(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
     // image / media URL written by a user: null, or https:// with no quote, angle bracket or space (blocks HTML-attribute injection)
     function safeUrl(u) { return u == null || (u is string && u.size() <= 500 && u.matches('https://[^"<>\\s\']*')); }
@@ -159,7 +161,7 @@ service cloud.firestore {
     // ================================================================
     match /subscriptions/{id} {
       allow read: if notFrozen() && (true);
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(id)
         && request.resource.data.subscriberId == me()
         && request.resource.data.channelId is string
         && request.resource.data.channelId != me()
@@ -174,7 +176,7 @@ service cloud.firestore {
     match /videos/{vid} {
       allow read: if notFrozen() && (true);
 
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(vid)
         && request.resource.data.channelId == me()
         && exists(/databases/$(database)/documents/channels/$(me()))
         && isStr(request.resource.data.title, 300)
@@ -223,7 +225,7 @@ service cloud.firestore {
 
       match /comments/{cid} {
         allow read: if notFrozen() && (true);
-        allow create: if notFrozen() && (signedIn()
+        allow create: if notFrozen() && (signedIn() && okId(cid)
           && request.resource.data.authorId == me()
           && isStr(request.resource.data.text, 2000));
         // video owner can only add / remove the "creator heart"
@@ -273,7 +275,7 @@ service cloud.firestore {
     match /posts/{id} {
       allow read: if notFrozen() && (true);
 
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(id)
         && request.resource.data.uid == me()
         && exists(/databases/$(database)/documents/channels/$(me()))
         && request.resource.data.get('likesCount', 0) == 0
@@ -314,7 +316,7 @@ service cloud.firestore {
 
       match /comments/{cid} {
         allow read: if notFrozen() && (true);
-        allow create: if notFrozen() && (signedIn()
+        allow create: if notFrozen() && (signedIn() && okId(cid)
           && request.resource.data.authorId == me()
           && isStr(request.resource.data.text, 2200)
           && request.resource.data.get('likes', []).size() == 0);
@@ -356,7 +358,7 @@ service cloud.firestore {
     // ================================================================
     match /notifications/{id} {
       allow read: if notFrozen() && (signedIn() && resource.data.toUid == me());
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(id)
         && request.resource.data.fromUid == me()
         && request.resource.data.toUid is string
         && request.resource.data.toUid != me());
@@ -407,7 +409,7 @@ service cloud.firestore {
     // ================================================================
     match /stories/{sid} {
       allow read: if notFrozen() && (signedIn());
-      allow create: if notFrozen() && (signedIn() && request.resource.data.uid == me());
+      allow create: if notFrozen() && (signedIn() && okId(sid) && request.resource.data.uid == me());
       allow update: if notFrozen() && (signedIn() && resource.data.uid == me()
         && request.resource.data.uid == resource.data.uid);
       allow delete: if notFrozen() && (signedIn() && (resource.data.uid == me() || isAdmin()));
@@ -423,7 +425,7 @@ service cloud.firestore {
 
     match /storyArchive/{id} {
       allow read: if notFrozen() && (signedIn() && resource.data.uid == me());
-      allow create: if notFrozen() && (signedIn() && request.resource.data.uid == me());
+      allow create: if notFrozen() && (signedIn() && okId(id) && request.resource.data.uid == me());
       allow update: if false;
       allow delete: if notFrozen() && (signedIn() && resource.data.uid == me());
     }
@@ -471,14 +473,14 @@ service cloud.firestore {
 
     match /highlights/{id} {
       allow read: if notFrozen() && (signedIn());
-      allow create: if notFrozen() && (signedIn() && request.resource.data.uid == me());
+      allow create: if notFrozen() && (signedIn() && okId(id) && request.resource.data.uid == me());
       allow update: if notFrozen() && (signedIn() && resource.data.uid == me()
         && request.resource.data.uid == resource.data.uid);
       allow delete: if notFrozen() && (signedIn() && (resource.data.uid == me() || isAdmin()));
 
       match /items/{i} {
         allow read: if notFrozen() && (signedIn());
-        allow write: if notFrozen() && (signedIn()
+        allow write: if notFrozen() && (signedIn() && okId(i)
           && get(/databases/$(database)/documents/highlights/$(id)).data.uid == me());
       }
     }
@@ -544,7 +546,7 @@ service cloud.firestore {
 
       match /messages/{mid} {
         allow read: if notFrozen() && (signedIn() && inDmId(chatId));
-        allow create: if notFrozen() && (signedIn() && inDmId(chatId) && dmFollowOk(chatId)
+        allow create: if notFrozen() && (signedIn() && okId(mid) && inDmId(chatId) && dmFollowOk(chatId)
           && request.resource.data.from == me()
           && request.resource.data.keys().hasOnly(['from', 'iv', 'ct', 'v', 'createdAt'])
           && request.resource.data.ct is string
@@ -560,7 +562,7 @@ service cloud.firestore {
         || (resource != null && (me() in resource.data.members))
       ));
 
-      allow create: if notFrozen() && (signedIn() && (
+      allow create: if notFrozen() && (signedIn() && okId(chatId) && (
         // 1-to-1
         (inDmId(chatId)
           && dmFollowOk(chatId)
@@ -609,7 +611,7 @@ service cloud.firestore {
       // DAKU LEDGER (group chats): ETA "Busted" + chai udhaar, members only
       match /ledger/{lid} {
         allow read: if notFrozen() && (signedIn() && chatMember(chatId));
-        allow create: if notFrozen() && (signedIn() && isGroupId(chatId) && chatMember(chatId)
+        allow create: if notFrozen() && (signedIn() && okId(lid) && isGroupId(chatId) && chatMember(chatId)
           && request.resource.data.by == me()
           && (
             (request.resource.data.kind == 'eta'
@@ -645,7 +647,7 @@ service cloud.firestore {
       match /messages/{mid} {
         allow read: if notFrozen() && (signedIn() && chatMember(chatId));
 
-        allow create: if notFrozen() && (signedIn()
+        allow create: if notFrozen() && (signedIn() && okId(mid)
           && chatMember(chatId)
           && request.resource.data.from == me()
           && (!isDmId(chatId) || dmFollowOk(chatId))
@@ -696,7 +698,7 @@ service cloud.firestore {
     match /calls/{callId} {
       allow read: if notFrozen() && (signedIn() && (resource.data.callerId == me() || resource.data.calleeId == me()));
 
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(callId)
         && request.resource.data.callerId == me()
         && request.resource.data.calleeId is string
         && request.resource.data.calleeId != me()
@@ -777,7 +779,7 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow get: if notFrozen() && (signedIn() && (reportId.matches('.*_' + me()) || isAdmin()));
       allow list: if notFrozen() && (isAdmin());
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(reportId)
         && request.resource.data.reporterId == me()
         && reportId.matches('.*_' + me())
         && request.resource.data.status == 'pending');
@@ -793,7 +795,7 @@ service cloud.firestore {
 
     match /watchParties/{code} {
       // host creates a party for himself (only himself inside, playlist up to 40 reels)
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(code)
         && request.resource.data.hostUid == me()
         && request.resource.data.members == [me()]
         && request.resource.data.queue is list
@@ -841,7 +843,7 @@ service cloud.firestore {
     function grMember(code) { return me() in get(/databases/$(database)/documents/gameRooms/$(code)).data.members; }
 
     match /gameRooms/{code} {
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(code)
         && request.resource.data.hostUid == me()
         && request.resource.data.members == [me()]);
       allow get: if notFrozen() && (signedIn());
@@ -872,7 +874,7 @@ service cloud.firestore {
     }
 
     match /gameInvites/{id} {
-      allow create: if notFrozen() && (signedIn() && request.resource.data.fromUid == me() && request.resource.data.toUid is string);
+      allow create: if notFrozen() && (signedIn() && okId(id) && request.resource.data.fromUid == me() && request.resource.data.toUid is string);
       allow read, delete: if notFrozen() && (signedIn() && (resource.data.toUid == me() || resource.data.fromUid == me()));
       allow update: if false;
     }
@@ -978,7 +980,7 @@ service cloud.firestore {
 
     match /albums/{aid} {
       allow read: if notFrozen() && (signedIn() && (me() in resource.data.members));
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(aid)
         && request.resource.data.owner == me()
         && request.resource.data.members is list
         && (me() in request.resource.data.members)
@@ -1006,7 +1008,7 @@ service cloud.firestore {
 
       match /clips/{cid} {
         allow read: if notFrozen() && (signedIn() && ((me() in albumData(aid).members) || isAdmin()));
-        allow create: if notFrozen() && (signedIn()
+        allow create: if notFrozen() && (signedIn() && okId(cid)
           && (me() in albumData(aid).members)
           && request.resource.data.uid == me()
           && isStr(request.resource.data.mediaURL, 600)
@@ -1022,7 +1024,7 @@ service cloud.firestore {
     // ================================================================
     match /qa/{id} {
       allow read: if notFrozen() && (true);
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(id)
         && request.resource.data.uid == me()
         && request.resource.data.keys().hasOnly(['uid', 'name', 'logo', 'question', 'answer', 'createdAt'])
         && isStr(request.resource.data.question, 500)
@@ -1039,7 +1041,7 @@ service cloud.firestore {
     // ================================================================
     match /voicePosts/{id} {
       allow read: if notFrozen() && (signedIn());
-      allow create: if notFrozen() && (signedIn()
+      allow create: if notFrozen() && (signedIn() && okId(id)
         && request.resource.data.uid == me()
         && isStr(request.resource.data.audioURL, 600)
         && request.resource.data.get('dur', 0) <= 35
@@ -1085,7 +1087,7 @@ service cloud.firestore {
     // ================================================================
     match /localPosts/{postId} {
       allow read: if notFrozen() && (signedIn());
-      allow create: if notFrozen() && (signedIn() && lmValid(request.resource.data));
+      allow create: if notFrozen() && (signedIn() && okId(postId) && lmValid(request.resource.data));
       allow update: if false;
       allow delete: if notFrozen() && (signedIn() && (resource.data.uid == me() || isAdmin()));
     }

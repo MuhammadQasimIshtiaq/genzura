@@ -3295,16 +3295,16 @@ function appendShortsBatch(scroll){
         <div class="short-content">
           <div class="short-left">
 
-            <div class="ch"><div class="avatar ch-clickable" data-bduid="${s.channelId||''}" style="background:${colorFor(s.channelName)}">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}" loading="lazy" decoding="async">` : initials(s.channelName)}</div><span class="ch-clickable ch-name-text">${escapeHtml(s.channelName)}</span><button class="join-mini" data-ch="${s.channelId}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}">Follow</button></div>
+            <div class="ch"><div class="avatar ch-clickable" data-bduid="${s.channelId||''}" style="background:${colorFor(s.channelName)}">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}" loading="lazy" decoding="async">` : initials(s.channelName)}</div><span class="ch-clickable ch-name-text">${escapeHtml(s.channelName)}</span><button class="join-mini" data-ch="${escapeHtml(s.channelId)}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}">Follow</button></div>
             <div class="desc desc-open">${escapeHtml(s.title)}</div>
           </div>
         </div>
       </div>
       <div class="short-right">
-        <div class="sicon slike" data-id="${s.id}"><svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg><span class="slike-count">${s.likesCount||0}</span></div>
-        <div class="sicon scomment" data-id="${s.id}"><svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span class="scomment-count">${s.commentsCount||0}</span></div>
-        <div class="sicon sshare" data-id="${s.id}"><svg viewBox="0 0 24 24" stroke-width="1.8"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>Share</div>
-        <div class="sicon sreport" data-id="${s.id}" aria-label="Report this video"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" stroke-linecap="round" stroke-linejoin="round"/><line x1="4" y1="22" x2="4" y2="3" stroke-linecap="round"/></svg>Report</div>
+        <div class="sicon slike" data-id="${escapeHtml(s.id)}"><svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg><span class="slike-count">${s.likesCount||0}</span></div>
+        <div class="sicon scomment" data-id="${escapeHtml(s.id)}"><svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span class="scomment-count">${s.commentsCount||0}</span></div>
+        <div class="sicon sshare" data-id="${escapeHtml(s.id)}"><svg viewBox="0 0 24 24" stroke-width="1.8"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>Share</div>
+        <div class="sicon sreport" data-id="${escapeHtml(s.id)}" aria-label="Report this video"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" stroke-linecap="round" stroke-linejoin="round"/><line x1="4" y1="22" x2="4" y2="3" stroke-linecap="round"/></svg>Report</div>
       </div>`;
     scroll.appendChild(slide);
     const vidEl = slide.querySelector('video');
@@ -4103,9 +4103,9 @@ function renderJoin(subs){
   subs.forEach(s=>{
     c.insertAdjacentHTML('beforeend', `
       <div class="join-list-item">
-        <div class="avatar ch-clickable" data-bduid="${s.channelId||''}" data-ch="${s.channelId}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="background:${colorFor(s.channelName)};cursor:pointer;">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}">` : initials(s.channelName)}</div>
-        <div class="info ch-clickable" data-ch="${s.channelId}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="cursor:pointer;"><div class="cname">${escapeHtml(s.channelName)}</div><div class="csub">Following</div></div>
-        <button class="join-btn-small joined" data-ch="${s.channelId}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}">Following ✓</button>
+        <div class="avatar ch-clickable" data-bduid="${s.channelId||''}" data-ch="${escapeHtml(s.channelId)}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="background:${colorFor(s.channelName)};cursor:pointer;">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}">` : initials(s.channelName)}</div>
+        <div class="info ch-clickable" data-ch="${escapeHtml(s.channelId)}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="cursor:pointer;"><div class="cname">${escapeHtml(s.channelName)}</div><div class="csub">Following</div></div>
+        <button class="join-btn-small joined" data-ch="${escapeHtml(s.channelId)}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}">Following ✓</button>
       </div>`);
     applyChannelBadgeToAvatar(s.channelId, c.lastElementChild.querySelector('.avatar'));
   });
@@ -5164,14 +5164,14 @@ async function renderRelatedVideos(item){
   const shortsAll = shortsData.filter(v=> v.id !== item.id && v.thumbURL !== undefined && !v.underReview);
   const longCard = (v,i)=>{
     const d = gzDurTxt(v.dur);
-    return `<div class="video-card" data-lid="${v.id}">
+    return `<div class="video-card" data-lid="${escapeHtml(v.id)}">
       <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${safeUrl(v.thumbURL)}" style="object-fit:cover">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}${d ? `<div class="duration">${d}</div>` : ''}</div>
       <div class="video-info">
         <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${safeUrl(v.channelLogo)}">` : initials(v.channelName)}</div>
         <div class="meta"><p class="title">${escapeHtml(v.title)}</p><div class="sub">${escapeHtml(v.channelName)} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
       </div></div>`;
   };
-  const shelfOf = arr=> arr.length ? `<div class="rl-shelf"><div class="rl-h"><span class="rl-hi"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#fff" d="M9 7v10l8-5z"/></svg></span>Shorts</div><div class="rl-row">${arr.map(v=>`<div class="rl-sc" data-sid="${v.id}">${v.thumbURL ? `<img src="${(typeof reelPoster==='function') ? reelPoster(v) : v.thumbURL}" loading="lazy" alt="">` : ''}<div class="rl-sg"><div class="rl-st">${escapeHtml(v.title)}</div><div class="rl-sv">${v.views||0} views</div></div></div>`).join('')}</div></div>` : '';
+  const shelfOf = arr=> arr.length ? `<div class="rl-shelf"><div class="rl-h"><span class="rl-hi"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#fff" d="M9 7v10l8-5z"/></svg></span>Shorts</div><div class="rl-row">${arr.map(v=>`<div class="rl-sc" data-sid="${escapeHtml(v.id)}">${v.thumbURL ? `<img src="${(typeof reelPoster==='function') ? reelPoster(v) : v.thumbURL}" loading="lazy" alt="">` : ''}<div class="rl-sg"><div class="rl-st">${escapeHtml(v.title)}</div><div class="rl-sv">${v.views||0} views</div></div></div>`).join('')}</div></div>` : '';
   if(!base.length && !shortsAll.length){ c.innerHTML = `<div class="empty-state">No other videos yet.</div>`; return; }
   c.innerHTML = '';
   c._long = base.slice();
@@ -7259,7 +7259,7 @@ $('mDel').onclick=()=>{$('igMenu').classList.remove('show');const p=menuP;gzConf
 $('igEdX').onclick=()=>$('igEd').classList.remove('show');
 $('igEd').addEventListener('click',e=>{if(e.target.id==='igEd')$('igEd').classList.remove('show');});
 function refreshPost(p){
-  document.querySelectorAll('.ig-post[data-pid="'+p.id+'"]').forEach(a=>{const w=document.createElement('div');w.innerHTML=postHTML(p);a.replaceWith(w.firstElementChild);});
+  document.querySelectorAll('.ig-post[data-pid="'+escapeHtml(p.id)+'"]').forEach(a=>{const w=document.createElement('div');w.innerHTML=postHTML(p);a.replaceWith(w.firstElementChild);});
   observeVideos();document.querySelectorAll('#pvBody video').forEach(v=>v.play().catch(()=>{}));
 }
 $('igEdS').onclick=async()=>{
@@ -7334,7 +7334,7 @@ function capMs(p){const t=p&&p.unlockAt;return t?(t.toMillis?t.toMillis():(t.sec
 function capLocked(p){return capMs(p)>Date.now();}
 function capDateStr(ms){const d=new Date(ms),n=d.getDate(),sf=(n%10===1&&n!==11)?'st':(n%10===2&&n!==12)?'nd':(n%10===3&&n!==13)?'rd':'th';return n+sf+' '+d.toLocaleString('en-GB',{month:'long'})+' '+d.getFullYear();}
 window.gzCapLocked=capLocked;window.gzCapDateStr=capDateStr;window.gzCapMs=capMs;
-function lockedBox(p){return `<div class="ig-locked" data-id="${p.id}"><div class="ig-lk-ico">⏳🔒</div><div class="ig-lk-t"><b>${esc(p.channelName||'Someone')}</b>'s secret post will unlock on<br><b>${capDateStr(capMs(p))}</b></div><div class="ig-lk-s">Time Capsule</div></div>`;}
+function lockedBox(p){return `<div class="ig-locked" data-id="${escapeHtml(p.id)}"><div class="ig-lk-ico">⏳🔒</div><div class="ig-lk-t"><b>${esc(p.channelName||'Someone')}</b>'s secret post will unlock on<br><b>${capDateStr(capMs(p))}</b></div><div class="ig-lk-s">Time Capsule</div></div>`;}
 /* first-frame poster: no grey Android play-icon placeholder; the post just starts */
 function feedPoster(x){
   try{
@@ -7349,14 +7349,14 @@ function mediaHTML(p){
   const slides=m.map(x=>x.type==='video'
    ?`<div class="ig-slide"><video src="${esc(vidU(x.url))}" poster="${esc(feedPoster(x))}" playsinline webkit-playsinline loop muted autoplay preload="auto" disablePictureInPicture></video><button class="ig-snd" data-snd>${ICO.mute}</button></div>`
    :`<div class="ig-slide"><img src="${esc(imgU(x.url))}" loading="lazy" alt=""></div>`).join('');
-  return `<div class="ig-media" data-id="${p.id}"><div class="ig-car">${slides}</div>${m.length>1?`<div class="ig-count">1/${m.length}</div>`:''}<div class="ig-heart-pop">${ICO.heart.replace('<svg','<svg fill="#ec2b8e" stroke="#ec2b8e"')}</div></div>${m.length>1?'<div class="ig-dots">'+m.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')+'</div>':''}`;
+  return `<div class="ig-media" data-id="${escapeHtml(p.id)}"><div class="ig-car">${slides}</div>${m.length>1?`<div class="ig-count">1/${m.length}</div>`:''}<div class="ig-heart-pop">${ICO.heart.replace('<svg','<svg fill="#ec2b8e" stroke="#ec2b8e"')}</div></div>${m.length>1?'<div class="ig-dots">'+m.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')+'</div>':''}`;
 }
 function postHTML(p){
   const mine=currentUser&&p.uid===currentUser.uid;
   const lk=capLocked(p);
   const cap=lk?'':(p.caption||'');
   const long=cap.length>110;
-  return `<article class="ig-post" data-pid="${p.id}">
+  return `<article class="ig-post" data-pid="${escapeHtml(p.id)}">
    <div class="ig-ph"><div class="ig-av" data-ch data-bduid="${esc(p.uid||'')}" style="background:${p.channelLogo?'transparent':colorFor(p.channelName)}">${av(p.channelName,p.channelLogo)}</div>
     <div class="ig-who"><b data-ch>${esc(p.channelName)}</b><small>${ago(p.createdAt)}${p.edited?' · edited':''}${(p.capsule&&!lk)?' · ⏳ Time capsule':''}</small></div>
     ${mine?'<button class="ig-more" data-menu title="Options">&#8943;</button>':''}</div>
@@ -7488,7 +7488,7 @@ function openComments(p){
 function cHTML(c,isReply){
   const likes=c.likes||[],liked=currentUser&&likes.includes(currentUser.uid),n=likes.length;
   const can=currentUser&&(c.authorId===currentUser.uid||(cp&&cp.uid===currentUser.uid));
-  return `<div class="ig-c" data-id="${c.id}"><div class="ig-av" data-bduid="${esc(c.authorId||'')}" style="width:${isReply?26:32}px;height:${isReply?26:32}px;background:${c.authorLogo?'transparent':colorFor(c.authorName)}">${av(c.authorName,c.authorLogo)}</div><div class="t"><b>${esc(c.authorName)}</b>${isReply&&c.replyTo?`<span class="ig-rt">@${esc(c.replyTo)}</span> `:''}${rich(c.text)}<small>${ago(c.createdAt)}${n?' · '+n+' like'+(n>1?'s':''):''} · <a data-rp="${c.id}">Reply</a>${can?' · <a data-d="'+c.id+'">Delete</a>':''}${(currentUser&&c.authorId!==currentUser.uid)?' <a class="gz-rep" data-crp="'+c.id+'">🚩 Report</a>':''}</small></div><button class="clk ${liked?'on':''}" data-cl="${c.id}" aria-label="Like">${ICO.heart}</button></div>`;
+  return `<div class="ig-c" data-id="${escapeHtml(c.id)}"><div class="ig-av" data-bduid="${esc(c.authorId||'')}" style="width:${isReply?26:32}px;height:${isReply?26:32}px;background:${c.authorLogo?'transparent':colorFor(c.authorName)}">${av(c.authorName,c.authorLogo)}</div><div class="t"><b>${esc(c.authorName)}</b>${isReply&&c.replyTo?`<span class="ig-rt">@${esc(c.replyTo)}</span> `:''}${rich(c.text)}<small>${ago(c.createdAt)}${n?' · '+n+' like'+(n>1?'s':''):''} · <a data-rp="${escapeHtml(c.id)}">Reply</a>${can?' · <a data-d="'+escapeHtml(c.id)+'">Delete</a>':''}${(currentUser&&c.authorId!==currentUser.uid)?' <a class="gz-rep" data-crp="'+escapeHtml(c.id)+'">🚩 Report</a>':''}</small></div><button class="clk ${liked?'on':''}" data-cl="${escapeHtml(c.id)}" aria-label="Like">${ICO.heart}</button></div>`;
 }
 function renderComments(){
   const L=$('igCl'),keep=L.scrollTop;
@@ -7496,7 +7496,7 @@ function renderComments(){
   const reps={};cDocs.filter(c=>c.parentId).forEach(c=>(reps[c.parentId]=reps[c.parentId]||[]).push(c));
   L.innerHTML=cDocs.filter(c=>!c.parentId).map(c=>{
     const r=reps[c.id]||[];
-    return cHTML(c,false)+(r.length?(expanded.has(c.id)?`<div class="ig-rep">${r.map(x=>cHTML(x,true)).join('')}<button class="ig-vr" data-vr="${c.id}">Hide replies</button></div>`:`<button class="ig-vr ind" data-vr="${c.id}">— View ${r.length} repl${r.length>1?'ies':'y'}</button>`):'');
+    return cHTML(c,false)+(r.length?(expanded.has(c.id)?`<div class="ig-rep">${r.map(x=>cHTML(x,true)).join('')}<button class="ig-vr" data-vr="${escapeHtml(c.id)}">Hide replies</button></div>`:`<button class="ig-vr ind" data-vr="${escapeHtml(c.id)}">— View ${r.length} repl${r.length>1?'ies':'y'}</button>`):'');
   }).join('');
   L.scrollTop=stick?L.scrollHeight:keep;stick=false;
 }
@@ -7528,7 +7528,7 @@ $('igCl').addEventListener('click',async e=>{
       b.update(db.collection('posts').doc(cp.id),{commentsCount:FV.increment(-ids.length)});await b.commit();
       cp.commentsCount=Math.max(0,(cp.commentsCount||ids.length)-ids.length);updCC(cp);}catch(er){toast(er.message);}}
 });
-function updCC(p){const a=document.querySelector(`.ig-post[data-pid="${p.id}"] [data-cc]`);if(a)a.textContent=(p.commentsCount||0)>0?'View all '+fmtCount(p.commentsCount)+' comments':'Add a comment…';}
+function updCC(p){const a=document.querySelector(`.ig-post[data-pid="${escapeHtml(p.id)}"] [data-cc]`);if(a)a.textContent=(p.commentsCount||0)>0?'View all '+fmtCount(p.commentsCount)+' comments':'Add a comment…';}
 async function sendC(){
   if(!requireAuth()||!cp)return;
   const t=$('igCi').value.trim();if(!t)return;$('igCi').value='';
@@ -7863,7 +7863,7 @@ async function fixNotifLogos(){
 }
 function nHTML(n){
   const isF=n.type==='follow';
-  return `<div class="ig-n ${n.read?'':'unread'}" data-n="${n.id}" data-u="${esc(n.fromUid)}"><div class="ig-av" data-bduid="${esc(n.fromUid||'')}" style="width:44px;height:44px;background:${n.fromLogo?'transparent':colorFor(n.fromName)}">${av(n.fromName,n.fromLogo)}</div>
+  return `<div class="ig-n ${n.read?'':'unread'}" data-n="${escapeHtml(n.id)}" data-u="${esc(n.fromUid)}"><div class="ig-av" data-bduid="${esc(n.fromUid||'')}" style="width:44px;height:44px;background:${n.fromLogo?'transparent':colorFor(n.fromName)}">${av(n.fromName,n.fromLogo)}</div>
    <div class="tx"><b>${esc(n.fromName)}</b> ${TXT[n.type]||'sent you a notification.'} ${n.text?esc(n.text):''}<span>${ago(n.createdAt)}</span></div>
    ${isF?`<button class="fb ${myFollowing[n.fromUid]?'joined':''}" data-f="${esc(n.fromUid)}">${myFollowing[n.fromUid]?'Following':'Follow back'}</button>`:(n.thumb?`<img class="th" src="${esc(n.thumb)}" alt="">`:'')}</div>`;
 }
@@ -8002,7 +8002,7 @@ function renderInbox(){
   let a=Object.values(chats).filter(c=>c.lastAt||c.lastText).filter(c=>{if(c.isTemp&&c.expiresAt&&c.expiresAt<Date.now())return false;const p=peerOf(c);if(!p.group){const cl=Number((c.clearedAt||{})[me()])||0;if(cl&&ts(c.lastAt)<=cl)return false;}return p.group||!isBlockedUid(p.id);}).sort((x,y)=>ts(y.lastAt)-ts(x.lastAt));
   if(dmTab==='unread')a=a.filter(c=>unreadN(c)>0);else if(dmTab==='groups')a=a.filter(c=>peerOf(c).group);else if(dmTab==='friends')a=a.filter(isCt);else if(dmTab==='follow')a=a.filter(c=>!isCt(c));
   const row=c=>{const p=peerOf(c),u=unreadN(c)>0;
-    return `<div class="dm-row ${u?'unread':''}${openId===c.id?' act':''}" data-c="${c.id}">${avbox(p.name,p.logo,52,p.group?'':p.id)}<div class="tx"><b>${esc(p.group?p.name:((c.nicks&&c.nicks[p.id])||window.__gzLN(p.id,p.name)))}${tmpTag(c)}</b><span>${esc((c.lastFrom===me()?'You: ':'')+prev(c))} · ${ago(c.lastAt)}</span></div>${u?'<i class="dot"></i>':''}</div>`;};
+    return `<div class="dm-row ${u?'unread':''}${openId===c.id?' act':''}" data-c="${escapeHtml(c.id)}">${avbox(p.name,p.logo,52,p.group?'':p.id)}<div class="tx"><b>${esc(p.group?p.name:((c.nicks&&c.nicks[p.id])||window.__gzLN(p.id,p.name)))}${tmpTag(c)}</b><span>${esc((c.lastFrom===me()?'You: ':'')+prev(c))} · ${ago(c.lastAt)}</span></div>${u?'<i class="dot"></i>':''}</div>`;};
   let h=a.map(row).join('');
   if(dmTab==='friends'){
     const have=new Set(a.map(c=>peerOf(c).id));
@@ -8418,19 +8418,19 @@ function renderMsgs(){
     const mine=m.from===me();
     const q=((peer&&peer.group&&m.from!==me())?`<div class="dm-sn">${esc(m.fromName||'User')}</div>`:'')+(m.reply?`<div class="dm-q">${esc(m.reply.text)}</div>`:'');const rxs=m.reactions?Object.values(m.reactions):[];const rx=rxs.length?`<span class="dm-rx">${[...new Set(rxs)].join('')}${rxs.length>1?' '+rxs.length:''}</span>`:'';
     const eu=m.enc&&m.type!=='text'?encUrl(m):null;
-    if(m.enc&&m.type!=='text'&&!eu)h+=`<div class="dm-m ${mine?'me':''}" data-m="${m.id}">${q}${encWait(m)}${rx}</div>`;
-    else if(m.type==='video')h+=`<div class="dm-m img ${mine?'me':''}" data-m="${m.id}"><video src="${esc(eu||m.url)}" controls playsinline preload="metadata" style="display:block;width:100%;max-width:260px;border-radius:12px"></video>${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
-    else if(m.type==='image')h+=`<div class="dm-m img ${mine?'me':''}" data-m="${m.id}"><img src="${esc(eu||m.url)}" data-big alt="">${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
-    else if(m.type==='audio')h+=`<div class="dm-m ${mine?'me':''}" data-m="${m.id}"><div class="dm-aud" data-u="${esc(eu||audUrl(m.url))}"><button data-ap>${ic.play}</button><div class="bar"><i></i></div><span>${fmtD(eu&&m._o&&m._o.m?m._o.m.dur:m.dur)}</span></div>${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
-    else h+=`<div class="dm-m ${mine?'me':''}" data-m="${m.id}"${m.postId?` data-post="${esc(m.postId)}"`:''}>${q}${esc(m.text)}${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
+    if(m.enc&&m.type!=='text'&&!eu)h+=`<div class="dm-m ${mine?'me':''}" data-m="${escapeHtml(m.id)}">${q}${encWait(m)}${rx}</div>`;
+    else if(m.type==='video')h+=`<div class="dm-m img ${mine?'me':''}" data-m="${escapeHtml(m.id)}"><video src="${esc(eu||m.url)}" controls playsinline preload="metadata" style="display:block;width:100%;max-width:260px;border-radius:12px"></video>${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
+    else if(m.type==='image')h+=`<div class="dm-m img ${mine?'me':''}" data-m="${escapeHtml(m.id)}"><img src="${esc(eu||m.url)}" data-big alt="">${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
+    else if(m.type==='audio')h+=`<div class="dm-m ${mine?'me':''}" data-m="${escapeHtml(m.id)}"><div class="dm-aud" data-u="${esc(eu||audUrl(m.url))}"><button data-ap>${ic.play}</button><div class="bar"><i></i></div><span>${fmtD(eu&&m._o&&m._o.m?m._o.m.dur:m.dur)}</span></div>${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
+    else h+=`<div class="dm-m ${mine?'me':''}" data-m="${escapeHtml(m.id)}"${m.postId?` data-post="${esc(m.postId)}"`:''}>${q}${esc(m.text)}${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
   segs.push(h);
   });
   let h='';
   OB.mine(openId).forEach(j=>{
     const clk=navigator.onLine===false?'':' <span style="opacity:.7;font-size:11px">🕓 waiting for internet</span>';
-    if(j.type==='image')h+=`<div class="dm-m img me" data-ob="${j.id}"><img src="${OB.url(j)}" alt="" style="opacity:.7">${navigator.onLine===false?'':'<div style="padding:3px 8px;font-size:11px;opacity:.8">🕓</div>'}</div>`;
-    else if(j.type==='video')h+=`<div class="dm-m img me" data-ob="${j.id}"><video src="${OB.url(j)}" muted playsinline preload="metadata" style="display:block;width:100%;max-width:260px;border-radius:12px;opacity:.7"></video>${navigator.onLine===false?'':'<div style="padding:3px 8px;font-size:11px;opacity:.8">🕓</div>'}</div>`;
-    else h+=`<div class="dm-m me" data-ob="${j.id}">🎤 Voice message${clk}</div>`;
+    if(j.type==='image')h+=`<div class="dm-m img me" data-ob="${escapeHtml(j.id)}"><img src="${OB.url(j)}" alt="" style="opacity:.7">${navigator.onLine===false?'':'<div style="padding:3px 8px;font-size:11px;opacity:.8">🕓</div>'}</div>`;
+    else if(j.type==='video')h+=`<div class="dm-m img me" data-ob="${escapeHtml(j.id)}"><video src="${OB.url(j)}" muted playsinline preload="metadata" style="display:block;width:100%;max-width:260px;border-radius:12px;opacity:.7"></video>${navigator.onLine===false?'':'<div style="padding:3px 8px;font-size:11px;opacity:.8">🕓</div>'}</div>`;
+    else h+=`<div class="dm-m me" data-ob="${escapeHtml(j.id)}">🎤 Voice message${clk}</div>`;
   });
   const seenH='<div class="dm-seen hidden" id="dmSeen">Seen</div>';
   /* SPEED: do not rebuild all (up to 200) messages on every update. Keep the messages that did not change (their photos/videos/voice players stay as they are)
@@ -8480,7 +8480,7 @@ function renderSeen(){
     }else{const lr=c.lastRead&&c.lastRead[peer.id];show=!!(lr&&ts(lr)>=lt);}
   }
   el.textContent=label;el.classList.toggle('hidden',!show);
-  const box=$('dmMsgs');if(lastMine){const node=box.querySelector(`[data-m="${lastMine.id}"]`);if(node)node.after(el);}
+  const box=$('dmMsgs');if(lastMine){const node=box.querySelector(`[data-m="${escapeHtml(lastMine.id)}"]`);if(node)node.after(el);}
 }
 /* long press / right click -> react, reply, unsend */
 let lp,rTo=null;
@@ -9094,7 +9094,7 @@ $('dmSch').onclick=()=>{
       '<button style="'+bs+'" data-q="1h">In 1 hour</button><button style="'+bs+'" data-q="9pm">Tonight 9:00 PM</button><button style="'+bs+'" data-q="8am">Tomorrow 8:00 AM</button>'+
       '<input type="datetime-local" id="schDt" min="'+loc(new Date(Date.now()+60000))+'" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;border:1px solid var(--border,#ccc);background:transparent;color:inherit;font-size:14px">'+
       '<button style="'+bs+';background:linear-gradient(135deg,#ec2b8e,#4a5cff);color:#fff" data-q="pick">Schedule</button>'+
-      (l.length?'<div style="font-weight:700;margin-top:14px;font-size:13px">Scheduled in this chat</div>'+l.map(x=>'<div style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.text)+'<br><small style="opacity:.65">'+schFmt(x.at)+'</small></span><button data-c="'+x.id+'" style="border:0;background:none;color:#e5484d;font-weight:700;cursor:pointer">Cancel</button></div>').join(''):'');
+      (l.length?'<div style="font-weight:700;margin-top:14px;font-size:13px">Scheduled in this chat</div>'+l.map(x=>'<div style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.text)+'<br><small style="opacity:.65">'+schFmt(x.at)+'</small></span><button data-c="'+escapeHtml(x.id)+'" style="border:0;background:none;color:#e5484d;font-weight:700;cursor:pointer">Cancel</button></div>').join(''):'');
   }
   paint();w.appendChild(card);document.body.appendChild(w);
   w.onclick=e=>{
@@ -9193,8 +9193,8 @@ function gmMembers(){
 function gmCard(m){
   const g=m.game,k={truth:'🎯 TRUTH',dare:'🔥 DARE',roast:'🎡 ROAST WHEEL'}[g.k]||'🎲 GAME';
   const done=msgs.some(x=>x.gameDone===m.id);
-  const act=done?'<div class="gm-done">✅ Done</div>':((g.uid===me()&&g.k==='dare')?`<button class="gm-proof" data-gproof="${m.id}">📸 Send live proof</button>`:'');
-  return `<div class="dm-m gm-card" data-m="${m.id}"><div class="gm-k">${k}</div><div class="gm-who">for <b>${esc(g.n)}</b></div><div class="gm-t">${esc(g.t)}</div>${act}<div class="gm-by">${g.k==='roast'?'Just for fun 😄 — don\'t hurt anyone':'by '+esc(m.fromName||'')}</div><button class="gm-again" data-gagain>🎲 Play again</button></div>`;
+  const act=done?'<div class="gm-done">✅ Done</div>':((g.uid===me()&&g.k==='dare')?`<button class="gm-proof" data-gproof="${escapeHtml(m.id)}">📸 Send live proof</button>`:'');
+  return `<div class="dm-m gm-card" data-m="${escapeHtml(m.id)}"><div class="gm-k">${k}</div><div class="gm-who">for <b>${esc(g.n)}</b></div><div class="gm-t">${esc(g.t)}</div>${act}<div class="gm-by">${g.k==='roast'?'Just for fun 😄 — don\'t hurt anyone':'by '+esc(m.fromName||'')}</div><button class="gm-again" data-gagain>🎲 Play again</button></div>`;
 }
 function gmOpen(){
   if(!openId||!peer)return;
@@ -9288,13 +9288,13 @@ $('dmRecS').onclick=()=>finishRec(true);
 const pa=document.querySelector('#channelScreen .pf-actions');
 pa.insertAdjacentHTML('afterbegin','<button class="pf-pill hidden" id="chMsgBtn">Message</button>');
 function thumbHTML(p){
-  if(window.gzCapLocked&&window.gzCapLocked(p))return `<div class="ig-gp ig-gp-lock" data-pid="${p.id}"><span>⏳🔒</span></div>`;
+  if(window.gzCapLocked&&window.gzCapLocked(p))return `<div class="ig-gp ig-gp-lock" data-pid="${escapeHtml(p.id)}"><span>⏳🔒</span></div>`;
   const m=(p.media||[])[0];if(!m)return '';
   const multi=(p.media||[]).length>1;
   const body=m.type==='video'?`<video src="${esc(optimizedVideoUrl(m.url))}#t=0.1" preload="metadata" muted playsinline></video>`:`<img src="${esc(m.url.includes('/image/upload/')?m.url.replace('/image/upload/','/image/upload/f_auto,q_auto,w_400,h_400,c_fill/'):m.url)}" loading="lazy" alt="">`;
   const badge=multi?'<i><svg viewBox="0 0 24 24"><path d="M4 7h13v13H4z"/><path d="M8 3h13v13" fill="none" stroke="#fff" stroke-width="2"/></svg></i>':(m.type==='video'?'<i><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></i>':'');
   const gm=(currentUser&&p.uid===me())?'<button type="button" class="ig-gm" data-gm aria-label="Options">&#8943;</button>':'';
-  return `<div class="ig-gp" data-pid="${p.id}">${body}${badge}${gm}</div>`;
+  return `<div class="ig-gp" data-pid="${escapeHtml(p.id)}">${body}${badge}${gm}</div>`;
 }
 async function fetchPosts(uid){
   const s=await db.collection('posts').where('uid','==',uid).limit(90).get();
@@ -9470,7 +9470,7 @@ async function search(q){
   ph=posts.filter(p=>((p.caption||p.text||'')+'').toLowerCase().includes(ql)).slice(0,30);
   if(q!==$('exQ').value.trim())return; /* user kept typing */
   let h='';
-  if(cs.length)h+=sec('Channels')+cs.map(c=>`<div class="ex-u" data-id="${c.id}" data-n="${esc(c.name)}" data-l="${esc(c.logoURL||'')}"><span class="ex-av" data-bduid="${esc(c.id)}">${c.logoURL?`<img src="${esc(c.logoURL)}" alt="">`:'<i></i>'}</span><b>${esc(c.name)}</b></div>`).join('');
+  if(cs.length)h+=sec('Channels')+cs.map(c=>`<div class="ex-u" data-id="${escapeHtml(c.id)}" data-n="${esc(c.name)}" data-l="${esc(c.logoURL||'')}"><span class="ex-av" data-bduid="${esc(c.id)}">${c.logoURL?`<img src="${esc(c.logoURL)}" alt="">`:'<i></i>'}</span><b>${esc(c.name)}</b></div>`).join('');
   if(vids.length)h+=sec('Videos')+vids.map(v=>`<div class="ex-v" data-vid="${esc(v.id)}" style="display:flex;gap:12px;padding:8px 14px;cursor:pointer;align-items:center">${v.thumbURL?`<img src="${esc(v.thumbURL)}" alt="" style="width:110px;height:62px;object-fit:cover;border-radius:8px;flex:none">`:'<div style="width:110px;height:62px;border-radius:8px;background:#333;flex:none"></div>'}<div style="min-width:0"><div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(v.title||'')}</div><div style="font-size:12px;opacity:.65">${esc(v.channelName||'')} · ${v.views||0} views</div></div></div>`).join('');
   if(ph.length)h+=sec('Posts')+grid(ph);
   b.innerHTML=h||'<div class="ex-h" style="color:inherit;opacity:.6">No results for "'+esc(q)+'".</div>';
@@ -9530,7 +9530,7 @@ $('xArS').onclick=async()=>{if(!selMode){selMode=true;$('xArS').textContent='Add
  try{await db.collection('highlights').add({uid:me(),title,cover:items[0].type==='image'?items[0].url:null,items,createdAt:FV.serverTimestamp()});toast('Highlight added ✓');$('xAr').classList.remove('show');loadHL('own');}catch(er){toast('Failed: '+er.message);}};
 /* highlights row (own profile + other channels) */
 async function hlRow(uid,own){const L=(await db.collection('highlights').where('uid','==',uid).limit(30).get().catch(()=>({docs:[]}))).docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>ms(a.createdAt)-ms(b.createdAt));
- return {L,html:(own?'<div class="c" data-a="ar"><i><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><rect x="3" y="4" width="18" height="4.5" rx="1.2"/><path d="M5 8.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><path d="M9.5 12.5h5"/></svg></i>Archive</div>':'')+L.map(h=>`<div class="c" data-h="${h.id}"><i style="${h.cover?`background-image:url(${esc(M(h.cover))})`:''}">${h.cover?'':'★'}</i>${esc(h.title)}</div>`).join('')};}
+ return {L,html:(own?'<div class="c" data-a="ar"><i><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><rect x="3" y="4" width="18" height="4.5" rx="1.2"/><path d="M5 8.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><path d="M9.5 12.5h5"/></svg></i>Archive</div>':'')+L.map(h=>`<div class="c" data-h="${escapeHtml(h.id)}"><i style="${h.cover?`background-image:url(${esc(M(h.cover))})`:''}">${h.cover?'':'★'}</i>${esc(h.title)}</div>`).join('')};}
 function wire(box,L){box.onclick=e=>{const c=e.target.closest('.c');if(!c)return;if(c.dataset.a)return openArchive();const h=L.find(x=>x.id===c.dataset.h);if(h)playHL(h);};
  box.oncontextmenu=e=>{const c=e.target.closest('[data-h]');if(!c||!box.dataset.own)return;e.preventDefault();gzConfirm().then(ok=>{if(ok)db.collection('highlights').doc(c.dataset.h).delete().then(()=>loadHL('own'));});};}
 async function loadHL(k){if(!currentUser)return;const box=$('xHlOwn');if(!box)return;const r=await hlRow(me(),true);box.innerHTML=r.html;wire(box,r.L);}

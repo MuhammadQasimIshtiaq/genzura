@@ -92,6 +92,18 @@ const TEXT = {
   gcmessage: "sent you a message",   // Gupchats app (separate app, separate FCM tokens: app == "gc")
 };
 
+/* push flood limit: 60 per minute per account (kept in this worker instance's memory, so it is a best-effort brake) */
+const PUSH_RL = new Map();
+function pushTooMany(uid) {
+  const now = Date.now();
+  const hits = (PUSH_RL.get(uid) || []).filter((t) => now - t < 60000);
+  if (hits.length >= 60) return true;
+  hits.push(now);
+  if (PUSH_RL.size > 5000) PUSH_RL.clear();
+  PUSH_RL.set(uid, hits);
+  return false;
+}
+
 async function push(request, env) {
   if (request.method !== "POST") return out(env, 405, { error: "POST only" });
   const pid = env.FIREBASE_PROJECT_ID;
@@ -108,6 +120,8 @@ async function push(request, env) {
   const at = await accessToken(env);
   const A = { Authorization: "Bearer " + at, "Content-Type": "application/json" };
   const DOCS = `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents`;
+
+  if (pushTooMany(from)) return out(env, 429, { error: "too many requests" });
 
   let targets = [];
   let groupName = "";   /* set when the chat is a group: the notification then shows the group name and opens the group */
@@ -131,6 +145,14 @@ async function push(request, env) {
   } else {
     const to = String(body.toUid || "");
     if (!to || to === from) return out(env, 200, { sent: 0 });
+    if (kind === "call") {
+      /* a phone only rings for a real call: calls/{callId} (creatable only between people allowed to talk) must be mine, to this person */
+      const callId = String(body.callId || "").replace(/[^A-Za-z0-9_\-]/g, "");
+      if (!callId) return out(env, 400, { error: "missing callId" });
+      const kd = await (await fetch(`${DOCS}/calls/${callId}`, { headers: A })).json();
+      const kf = kd.fields || {};
+      if (((kf.callerId || {}).stringValue) !== from || ((kf.calleeId || {}).stringValue) !== to) return out(env, 403, { error: "not your call" });
+    }
     targets = [to];
   }
   if (!targets.length) return out(env, 200, { sent: 0 });
@@ -144,7 +166,7 @@ async function push(request, env) {
   /* one query per 30 people (not one per person): a 30-member group used to need 60+ sub-requests and failed on the free plan */
   const tl = targets.slice(0, 50);
   const byUid = {};
-  let used = 5;                                   /* token check + chat doc + name + token exchange + spare */
+  let used = 6;                                   /* token check + chat / call doc + name + token exchange + spare */
   const CAP = Number(env.SUBREQ_CAP) || 48;       /* free plan 50; set SUBREQ_CAP higher on a paid plan */
   for (let i = 0; i < tl.length; i += 30) {
     used++;
@@ -1272,7 +1294,14 @@ async function pvHandle(request, env) {
     } else {
       const cr = await fetch(`${DOCS}/playPurchases/${dh}?currentDocument.exists=false`, { method: "PATCH", headers: A, body: JSON.stringify({ fields: {
         uid: { stringValue: me }, productId: { stringValue: productId }, granted: { booleanValue: false }, at: { integerValue: String(Date.now()) } } }) });
-      if (!cr.ok && cr.status !== 409 && cr.status !== 400) return ctJ(500, { error: "Could not save the purchase. Please retry." });
+      if (!cr.ok) {
+        /* someone else may have saved this token a moment ago: only its owner may continue */
+        const again = await fetch(`${DOCS}/playPurchases/${dh}`, { headers: A });
+        if (!again.ok) return ctJ(500, { error: "Could not save the purchase. Please retry." });
+        const f = (await again.json()).fields || {};
+        if ((f.uid && f.uid.stringValue) !== me) return ctJ(409, { error: "This purchase was already used on another account." });
+        granted = !!(f.granted && f.granted.booleanValue);
+      }
     }
 
     /* 3) grant (adds on top of the remaining time; subscriptions use Google's expiry time) */
