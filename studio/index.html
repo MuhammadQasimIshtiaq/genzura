@@ -530,19 +530,32 @@ function countriesCard(){
   if(L.some(x=>x.cc==='ZZ')) h += '<div class="st-sub" style="margin-top:12px;font-size:11.5px">Views that come through a VPN or proxy can\'t be matched to a real country, so they are paid at the &quot;Other&quot; rate.</div>';
   return h + '</div>';
 }
+/* The calculation reads every video and every view of the month: the result is saved for 6 hours, and render()
+   (which can run many times while it loads) must not start it again. */
+const EARN_TTL = 6*3600*1000;
+let earnBusy = '';
 async function loadEarnings(){
-  const now = new Date(), monthKey = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const me = currentUser.uid, now = new Date(), monthKey = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const key = 'gz_studio_earn_'+me, id = me+monthKey;
+  if(earnBusy === id) return;
+  earnBusy = id;
   const label = now.toLocaleString('en-US',{ month:'long', year:'numeric' }), start = new Date(now.getFullYear(), now.getMonth(), 1);
-  try{
+  let result = null;
+  try{ const c = JSON.parse(localStorage.getItem(key)||'null'); if(c && c.month === monthKey && Date.now()-c.at >= 0 && Date.now()-c.at < EARN_TTL) result = c.d; }catch(e){}
+  if(!result) try{
     const [chSnap, vidsSnap, revDoc] = await Promise.all([ db.collection('channels').where('monetized','==',true).get(), db.collection('videos').get(), db.collection('settings').doc('monthlyRevenue_'+monthKey).get() ]);
     const uids = chSnap.docs.map(d=>d.id), v2c = {}; vidsSnap.docs.forEach(d=>{ v2c[d.id] = d.data().channelId; });
     const vs = await db.collection('views').where('createdAt','>=',start).get();
     const sp = splitEarnings(vs.docs, v2c, uids, revDoc.exists ? revDoc.data() : {});
-    const me = currentUser.uid, a = sp.appBy[me]||0, w = sp.webBy[me]||0, mine = a+w, share = (sp.tApp+sp.tWeb)>0 ? mine/(sp.tApp+sp.tWeb) : 0;
+    const a = sp.appBy[me]||0, w = sp.webBy[me]||0, mine = a+w, share = (sp.tApp+sp.tWeb)>0 ? mine/(sp.tApp+sp.tWeb) : 0;
     const cm = sp.byCountryCh[me] || {};
     const countries = Object.keys(cm).map(cc=>({ cc, n: cm[cc].app + cm[cc].web })).sort((x,y)=>y.n-x.n);
-    S.earn = { label, mine, app:a, web:w, share, amount: sp.gross(me)*CREATOR_SHARE, countries };
-  }catch(e){ console.error(e); S.earn = { error:true }; }
+    result = { label, mine, app:a, web:w, share, amount: sp.gross(me)*CREATOR_SHARE, countries };
+    if(!vs.metadata.fromCache && !vidsSnap.metadata.fromCache){ try{ localStorage.setItem(key, JSON.stringify({ month: monthKey, at: Date.now(), d: result })); }catch(e){} }
+  }catch(e){ console.error(e); result = { error:true }; }
+  if(earnBusy === id) earnBusy = '';
+  if(!currentUser || currentUser.uid !== me) return;   /* account changed while loading */
+  S.earn = result;
   if(S.tab==='earn') render();
 }
 

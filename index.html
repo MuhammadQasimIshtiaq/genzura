@@ -3507,14 +3507,15 @@ function ccResolve(txt){
 }
 
 /* --- Creator-facing earnings estimate (mirrors the admin payout math) --- */
-async function loadCreatorEarningsEstimate(container){
-  container.innerHTML = `<div class="empty-state">Loading this month's earnings...</div>`;
-  try{
-    const now = new Date();
-    const monthKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-    const monthLabel = now.toLocaleString('en-US', {month:'long', year:'numeric'});
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
+/* The calculation reads every video and every view of the month, so the result is saved on the phone for 6 hours
+   and only one calculation can run at a time. */
+const EARN_TTL = 6*3600*1000;
+let earnJob = null;
+function earnEstimate(uid, monthKey, startOfMonth){
+  const key = 'gz_earnest_' + uid;
+  try{ const c = JSON.parse(localStorage.getItem(key) || 'null'); if(c && c.month === monthKey && Date.now() - c.at >= 0 && Date.now() - c.at < EARN_TTL) return Promise.resolve(c.d); }catch(e){}
+  if(earnJob && earnJob.id === uid + monthKey) return earnJob.p;
+  const p = (async()=>{
     const [chSnap, vidsSnap, revDoc] = await Promise.all([
       db.collection('channels').where('monetized','==',true).get(),
       db.collection('videos').get(),
@@ -3527,11 +3528,26 @@ async function loadCreatorEarningsEstimate(container){
 
     const viewsSnap = await db.collection('views').where('createdAt','>=', startOfMonth).get();
     const sp = splitEarnings(viewsSnap.docs, videoToChannel, monetizedUids, revDoc.exists ? revDoc.data() : {});
-    const myApp = sp.appBy[currentUser.uid] || 0, myWeb = sp.webBy[currentUser.uid] || 0;
-    const myViews = myApp + myWeb;
-    const myShare = (sp.tApp + sp.tWeb) > 0 ? myViews / (sp.tApp + sp.tWeb) : 0;
-    const myGross = sp.gross(currentUser.uid);
-    const myEarnings = myGross * CREATOR_SHARE;
+    const myApp = sp.appBy[uid] || 0, myWeb = sp.webBy[uid] || 0;
+    const d = { myApp, myWeb, myShare: (sp.tApp + sp.tWeb) > 0 ? (myApp + myWeb) / (sp.tApp + sp.tWeb) : 0, myEarnings: sp.gross(uid) * CREATOR_SHARE };
+    /* an answer that came from the offline copy is shown but not saved */
+    if(!viewsSnap.metadata.fromCache && !vidsSnap.metadata.fromCache){ try{ localStorage.setItem(key, JSON.stringify({ month: monthKey, at: Date.now(), d })); }catch(e){} }
+    return d;
+  })();
+  earnJob = { id: uid + monthKey, p };
+  const done = ()=>{ if(earnJob && earnJob.p === p) earnJob = null; };
+  p.then(done, done);
+  return p;
+}
+async function loadCreatorEarningsEstimate(container){
+  container.innerHTML = `<div class="empty-state">Loading this month's earnings...</div>`;
+  try{
+    const now = new Date();
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    const monthLabel = now.toLocaleString('en-US', {month:'long', year:'numeric'});
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const { myApp, myWeb, myShare, myEarnings } = await earnEstimate(currentUser.uid, monthKey, startOfMonth);
 
     container.innerHTML = `
       <div style="margin:12px 16px;background:var(--surface);border-radius:14px;padding:16px;">
@@ -3541,7 +3557,7 @@ async function loadCreatorEarningsEstimate(container){
         <div style="font-size:13px;color:var(--text-dim);display:flex;justify-content:space-between;margin-bottom:4px;"><span>Views from the web</span><b style="color:var(--text);">${myWeb.toLocaleString()}</b></div>
         <div style="font-size:13px;color:var(--text-dim);display:flex;justify-content:space-between;"><span>Your share of all creator views</span><b style="color:var(--text);">${(myShare*100).toFixed(2)}%</b></div>
       </div>
-      <p style="font-size:11px;color:var(--text-faint);text-align:center;padding:0 24px 8px;">This is an estimate based on this month so far and updates as the month progresses. Final payout is confirmed by the Gupzy team at month end.</p>`;
+      <p style="font-size:11px;color:var(--text-faint);text-align:center;padding:0 24px 8px;">This is an estimate based on this month so far and refreshes every 6 hours. Final payout is confirmed by the Gupzy team at month end.</p>`;
   }catch(err){
     console.error(err);
     container.innerHTML = `<div class="empty-state">Couldn't load earnings right now.</div>`;
