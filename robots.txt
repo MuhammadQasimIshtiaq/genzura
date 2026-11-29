@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /__/
+Disallow: /well-known/
 
 Sitemap: https://gupzy.com/sitemap.xml
 Sitemap: https://gupzy.com/sitemap-videos.xml

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/gz-security.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Gupzy - Watch & Share Videos and Reels</title>
@@ -70,10 +71,6 @@
 <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com">
 <link rel="dns-prefetch" href="https://securetoken.googleapis.com">
 
-<!-- Adsterra global (Social Bar) script removed — it showed floating ads on top of reels by itself.
-     Adsterra ads now only appear inside the feed's own "Sponsored" slide and never overlap anything. -->
-<!-- ExoClick (ad-provider.js) removed — the "Fullpage Interstitial" format showed a full-screen overlay
-     on its own, on top of normal reels. It can be added back once a proper (inline) format is available. -->
 
 
 <!-- ===================== DIAGNOSTIC (catches load/init failures) ===================== -->
@@ -3100,56 +3097,11 @@ function interleaveBoosted(list, boosted){
 
 /* ================================================================
    ADS IN THE REEL FEED — every AD_EVERY reels, one ad-slide is
-   inserted, alternating between Adsterra, HilltopAds (web) / AdMob only (inside the Android app).
+   inserted (AdMob only, inside the Android app).
 ================================================================ */
 const AD_EVERY = 3; /* show 1 ad slide after every this many reels */
 /* Website: NO third-party ads (needed for Google AdSense approval). Ads only run inside the Android app (AdMob). */
 const ADS_ENABLED = !!window.AndroidAdBridge;
-
-/* ---- ADSTERRA (unique container — only loaded the real way the first time) ---- */
-const ADSTERRA_CID = 'container-ebe1a2087b1b8d34bbe48d344eabc108';
-function renderAdsterraSlide(){
-  /* Adsterra fills the FIRST element that has this id. The old code loaded the script only once, so every later
-     Adsterra slide stayed empty (blank). Now each new slide takes the id from the older ones and loads the script again. */
-  document.querySelectorAll('#' + ADSTERRA_CID).forEach(el=> el.removeAttribute('id')); /* old ads keep their content */
-  const slide = document.createElement('div'); slide.className='short-slide sponsored-slide';
-  slide.innerHTML = `
-    <div class="short-video-box" style="display:flex;align-items:center;justify-content:center;background:#0b0b0b;">
-      <div class="short-badge" style="position:absolute;top:14px;left:14px;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:6px;z-index:2;">Sponsored</div>
-      <div id="${ADSTERRA_CID}" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
-    </div>`;
-  const s = document.createElement('script');
-  s.async = true; s.setAttribute('data-cfasync','false');
-  s.src = 'https://pl31327746.profitableratecpmnetwork.com/ebe1a2087b1b8d34bbe48d344eabc108/invoke.js?ts=' + Date.now();
-  slide.querySelector('.short-video-box').appendChild(s);
-  /* still nothing after 8 s (no fill / blocked) -> hide the empty slide instead of showing a blank screen */
-  setTimeout(()=>{ const c = slide.querySelector('.short-video-box > div:last-of-type'); if(c && !c.children.length && !c.textContent.trim()) slide.style.display = 'none'; }, 8000);
-  return slide;
-}
-
-/* ---- HILLTOPADS (Direct Link — opens in a new tab when tapped) ---- */
-const HILLTOP_LINK = "https://gloomy-association.com/dKmyFYz.dwGLNav/ZOGEUZ/NeOm/9ku-ZsUZloksPDT/ck0CMNjTgq5KNSjsEit/NtzeQTyiOwDYkS2ENuQM";
-function renderHilltopSlide(){
-  const slide = document.createElement('div'); slide.className='short-slide sponsored-slide';
-  slide.innerHTML = `
-    <div class="short-video-box" style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b0b0b;gap:16px;">
-      <div class="short-badge" style="position:absolute;top:14px;left:14px;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:6px;z-index:2;">Sponsored</div>
-      <a href="${HILLTOP_LINK}" target="_blank" rel="noopener" style="display:inline-block;background:var(--accent,#e33);color:#fff;font-weight:700;padding:14px 28px;border-radius:28px;text-decoration:none;font-size:15px;">Tap to view offer</a>
-    </div>`;
-  return slide;
-}
-
-/* ---- EXOCLICK (Mobile Fullpage Interstitial) ---- */
-function renderExoClickSlide(){
-  const slide = document.createElement('div'); slide.className='short-slide sponsored-slide';
-  slide.innerHTML = `
-    <div class="short-video-box" style="display:flex;align-items:center;justify-content:center;background:#0b0b0b;">
-      <div class="short-badge" style="position:absolute;top:14px;left:14px;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:6px;z-index:2;">Sponsored</div>
-      <ins class="eas6a97888e33" data-zoneid="6040420"></ins>
-    </div>`;
-  try{ (window.AdProvider = window.AdProvider || []).push({"serve": {}}); }catch(e){}
-  return slide;
-}
 
 /* ---- ADMOB NATIVE (only inside the Android app — window.AndroidAdBridge exists only there).
    This slide leaves an empty space; the app places the real AdMob native ad on top of it. ---- */
@@ -3243,8 +3195,8 @@ window.addEventListener('load', ()=>{ const b=document.getElementById('adFreeBtn
 
 let _adSlotCounter = 0;
 function renderNextAdSlide(){
-  /* Web: Adsterra + HilltopAds. Android app: AdMob only (other networks are off in the app because of AdMob policy) */
-  const renderers = window.AndroidAdBridge ? [renderAdMobSlide] : [renderAdsterraSlide, renderHilltopSlide];
+  /* Android app: AdMob only. The website shows no third-party ads. */
+  const renderers = [renderAdMobSlide];
   const slide = renderers[_adSlotCounter % renderers.length]();
   _adSlotCounter++;
   return slide;
@@ -3269,7 +3221,6 @@ function renderShorts(){
   _feedLoopBusy = false;
   _followingShownChannels = new Set();
   _adSlotCounter = 0;
-  _adsterraUsed = false;
   appendShortsBatch(scroll);
 }
 
@@ -3463,7 +3414,7 @@ function appendShortsBatch(scroll){
   }
 }
 
-/* Payout math. Every month the admin enters ad revenue PER COUNTRY, separately for App (AdMob) and Web (Adsterra etc.):
+/* Payout math. Every month the admin enters ad revenue PER COUNTRY, separately for App (AdMob) and Web (web):
      settings/monthlyRevenue_YYYY-MM = { byCountry:{ app:{US:120.5, GB:40, OTHER:9}, web:{...} }, appUSD, webUSD, totalUSD }
    Each (platform + country) amount is its own pool and is shared ONLY between the views that came from that platform + country.
    Views from a country that has no row (and old views with no country) share the OTHER pool of that platform.
@@ -9948,7 +9899,7 @@ function openATStudioApp(tab){
     o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit';
     o.innerHTML='<div style="background:#16161d;color:#fff;border-radius:16px;max-width:340px;width:100%;padding:22px;text-align:center">'
       +'<h3 style="margin:0 0 8px;font-size:18px">Before you continue</h3>'
-      +'<p id="gzAgeTxt" style="margin:0 0 16px;font-size:14px;line-height:1.5;opacity:.85">Gupzy is for people aged 16 or older. By continuing you agree to our <a href="/terms.html" target="_blank" style="color:#6cf">Terms</a> and <a href="/privacy.html" target="_blank" style="color:#6cf">Privacy Policy</a>.</p>'
+      +'<p id="gzAgeTxt" style="margin:0 0 16px;font-size:14px;line-height:1.5;opacity:.85">Gupzy is for people aged 16 or older. By continuing you agree to our <a href="/terms.html" target="_blank" rel="noopener noreferrer" style="color:#6cf">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style="color:#6cf">Privacy Policy</a>.</p>'
       +'<button id="gzAgeYes" style="width:100%;padding:12px;border:0;border-radius:12px;background:#e33;color:#fff;font-weight:700;font-size:15px;margin-bottom:8px">I am 16 or older</button>'
       +'<button id="gzAgeNo" style="width:100%;padding:12px;border:0;border-radius:12px;background:#2a2a33;color:#fff;font-size:15px">I am under 16</button></div>';
     document.body.appendChild(o);
@@ -14594,7 +14545,7 @@ document.addEventListener('pointerdown',function(e){
 (function(){
 var $=function(i){return document.getElementById(i)};
 function ch(){try{return currentChannel}catch(e){return null}}
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function soon(n){ try{toast(n+' — coming in the next update')}catch(e){} }
 var I={
  grid:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
@@ -14883,7 +14834,7 @@ window.flCoins={
 <script id="flMoreJs">
 (function(){
 var $=function(i){return document.getElementById(i)}, pg=$('flPage2'), cur='', board='followers';
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fs(){return firebase.firestore();}
 function me(){ try{return firebase.auth().currentUser}catch(e){return null} }
 function toastS(m){ try{toast(m)}catch(e){} }
@@ -15132,7 +15083,7 @@ window.flBoost={open:open,close:close};
 <script id="flMore2Js">
 (function(){
 var $=function(i){return document.getElementById(i)}, pg=$('flPage4'), cur='', tabF='followers', chips=[], saving=false;
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fs(){return firebase.firestore();}
 function me(){ try{return firebase.auth().currentUser}catch(e){return null} }
 function T(m){ try{toast(m)}catch(e){} }
@@ -15252,7 +15203,7 @@ async function loadAdm(){
     if(q.empty) h+='<div class="flp-card">No pending requests.</div>';
     q.forEach(function(d){ var x=d.data();
       h+='<div class="flp-card"><b>'+esc(x.name||'')+'</b> <small>@'+esc(x.channelId||'')+' · '+(x.followers||0)+' followers</small><br>'+esc(MN[x.method]||x.method||'')+' · '+(x.region==='intl'?'$'+x.priceUsd:'Rs '+x.amountPkr)+'<br>Txn: <b>'+esc(x.txnId||'')+'</b> · From: '+esc(x.sender||'')+'<br><small>'+esc(x.reason||'')+'</small>'
-       +(x.proofURL?'<br><a href="'+esc(x.proofURL)+'" target="_blank" style="color:var(--accent2)">View screenshot</a>':'')
+       +(x.proofURL&&/^https?:\/\//i.test(x.proofURL)?'<br><a href="'+esc(x.proofURL)+'" target="_blank" rel="noopener noreferrer" style="color:var(--accent2)">View screenshot</a>':'')
        +'<div class="flp-two"><button class="flp-go" style="background:#16a34a" data-z="admok" data-u="'+esc(d.id)+'">Approve</button><button class="flp-go" style="background:#ef4444" data-z="admno" data-u="'+esc(d.id)+'">Reject</button></div></div>'; });
     box.innerHTML=h;
   }catch(e){ box.innerHTML='<div class="flp-card">Could not load requests.</div>'; }
@@ -15381,7 +15332,7 @@ var ICONS=[['classic','Classic'],['gold','Gold'],['dark','Dark Premium'],['rainb
 function ids(a){ return a.map(function(x){return x[0]}); }
 function pick(v,list,def){ return ids(list).indexOf(v)>=0?v:def; }
 var $=function(i){return document.getElementById(i)};
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fs(){return firebase.firestore();}
 function me(){ try{return firebase.auth().currentUser}catch(e){return null} }
 function T(m){ try{toast(m)}catch(e){} }
@@ -15593,7 +15544,7 @@ try{ if(/[?&]premium=1/.test(location.search)){ var tries=0, iv=setInterval(func
 (function(){
 var ADMIN='zLq96Q4K6iNJoUHDxrE0GwBL1vk1', unsub=null, ov=null, bar=null;
 function fsdb(){ try{ return firebase.firestore(); }catch(e){ return null; } }
-function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]}); }
 function show(d, isAdmin){
   if(!ov){
     ov=document.createElement('div'); ov.id='gzFreezeOv';

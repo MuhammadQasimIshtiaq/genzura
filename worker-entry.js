@@ -3,12 +3,20 @@
 const SEC = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Strict-Transport-Security': 'max-age=31536000',
-  'Content-Security-Policy': "frame-ancestors 'self' https://gupzy.com https://*.gupzy.com; object-src 'none'; base-uri 'self'",
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
+  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), display-capture=(self), fullscreen=(self), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'X-Permitted-Cross-Domain-Policies': 'none',
+  'X-DNS-Prefetch-Control': 'off',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' blob: data: https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com https://*.cloudinary.com https://*.gupzy.com https://arain-api.muhammadqasimishtiaq0604.workers.dev https://api.openverse.org https://open.er-api.com https://cdn.jsdelivr.net; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://*.gupzy.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://gupzy.com https://*.gupzy.com; upgrade-insecure-requests",
 };
 
 export default {
   async fetch(request, env) {
+    /* static site: only read methods are allowed */
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD', ...SEC } });
+    }
     const res = await route(request, env);
     /* Google sign-in pages and redirects are passed through untouched */
     if (new URL(request.url).pathname.startsWith('/__/') || res.status >= 300) return res;
@@ -25,7 +33,10 @@ async function route(request, env) {
     /* Google sign-in: Firebase login pages are served through our own domain */
     if (p.startsWith('/__/auth/') || p === '/__/firebase/init.json') {
       const target = new URL('https://arain-tube-672a1.firebaseapp.com' + p + url.search);
-      return fetch(new Request(target, request));
+      /* never forward the visitor's cookies / auth headers to the third-party Firebase host */
+      const h = new Headers(request.headers);
+      h.delete('cookie'); h.delete('authorization');
+      return fetch(new Request(target, { method: request.method, headers: h, redirect: 'manual' }));
     }
     /* gupcut.gupzy.com: home page is the Gupcut editor, with its own icons */
     if (url.hostname.startsWith('gupcut.')) {
@@ -53,5 +64,12 @@ async function route(request, env) {
       const r = await env.ASSETS.fetch(new Request(url.origin + '/well-known/assetlinks.json'));
       return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } });
     }
+    /* security.txt (vulnerability reporting contact) */
+    if (p === '/.well-known/security.txt') {
+      const r = await env.ASSETS.fetch(new Request(url.origin + '/well-known/security.txt'));
+      return new Response(r.body, { status: r.status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
+    }
+    /* any other /.well-known/ path that is not served above must not fall through to the site files */
+    if (p.startsWith('/.well-known/')) return new Response('Not found', { status: 404 });
     return env.ASSETS.fetch(request);
 }
