@@ -4651,7 +4651,7 @@ function compressVideoFile(file, onProgress, opts){
         let frames = 0, lost = 0, drawnAt = 0;
         const onHidden = ()=>{ if(document.hidden && !settled) fail(new Error('Compression stopped: keep this screen open')); else if(settled) document.removeEventListener('visibilitychange', onHidden); };
         document.addEventListener('visibilitychange', onHidden);
-        const choppy = ()=> duration > 1 && (lost > Math.max(0.6, duration*0.03) || frames/duration < 18);
+        const choppy = ()=> duration > 1 && (lost + Math.max(0, duration - drawnAt) > Math.max(0.6, duration*0.03) || frames/duration < 18);   /* includes a picture that stopped before the end */
         function drawFrame(){
           if(settled || video.paused || video.ended) return;
           ctx.drawImage(video, 0, 0, w, h);
