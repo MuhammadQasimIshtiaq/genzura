@@ -21,6 +21,8 @@ button{background:#6c5ce7;border:0;font-weight:700;cursor:pointer}button.g{backg
 <div id="app" style="display:none">
 <div class="c"><span id="who" class="m"></span> <button class="g" id="out" style="width:auto;padding:6px 12px;float:right">Sign out</button>
 <div id="sum" class="t" style="margin-top:6px"></div><div class="m" style="margin-top:6px">At the same time: <input id="par" type="number" min="1" max="8" style="width:70px;display:inline-block;padding:6px"> (keep 1 on a phone, and keep this screen open)</div></div>
+<div class="c"><div class="t">Find broken videos</div><div class="m">Checks every compressed (.webm) video for a picture that stops while the sound goes on. It only reads: nothing is changed or deleted.</div>
+<button id="scan">Check all videos</button><div id="scanMsg" class="m"></div><div id="scanOut"></div><button id="scanCopy" class="g" style="display:none">Copy list</button></div>
 <div id="list"></div></div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
@@ -281,6 +283,63 @@ function render(){
     return '<div class="c"><div class="t">'+esc(d.title||'Untitled')+' <span class="m">('+esc(d.kind||'')+', '+esc(d.channelName||'')+')</span></div><div class="m '+cls+'">'+esc(txt)+'</div>'+(s.pct!=null?'<div class="b"><i style="width:'+s.pct+'%"></i></div>':'')+(s.err?'<button data-r="'+d.id+'" class="g">Try again</button>':'')+'</div>';
   }).join('')||'<div class="m">Nothing to compress right now.</div>';
 }
+/* ---------------- find broken videos (read only) ---------------- */
+/* Reads the time stamps inside a WebM file. Returns the total length and the seconds that have no picture. */
+function webmPicture(buf){
+  const b=new Uint8Array(buf); let p=0, scale=1e6, cluster=0, end=0, tno=null, vTrack=null;
+  const vint=keep=>{ const f=b[p]; if(!f) return null; let n=1, m=128; while(!(f&m)){ m>>=1; n++; } if(p+n>b.length) return null;
+    let v=keep?f:f&(m-1), all=(f&(m-1))===m-1; for(let i=1;i<n;i++){ v=v*256+b[p+i]; if(b[p+i]!==255) all=false; } p+=n; return {v, unknown:!keep&&all}; };
+  const num=len=>{ let v=0; for(let i=0;i<len;i++) v=v*256+b[p+i]; return v; };
+  const frames=[];
+  while(p<b.length){
+    const id=vint(true); if(!id) break; const sz=vint(false); if(!sz) break;
+    /* containers: step inside (their size may be unknown) */
+    if([0x18538067,0x1549A966,0x1654AE6B,0xAE,0x1F43B675,0xA0].includes(id.v)){ if(id.v===0xAE) tno=null; continue; }
+    if(sz.unknown || p+sz.v>b.length) break;
+    const next=p+sz.v;
+    if(id.v===0x2AD7B1) scale=num(sz.v);
+    else if(id.v===0xD7) tno=num(sz.v);
+    else if(id.v===0x83){ if(num(sz.v)===1) vTrack=tno; }
+    else if(id.v===0xE7) cluster=num(sz.v);
+    else if(id.v===0xA3||id.v===0xA1){
+      const t=vint(false); if(t){ let rel=(b[p]<<8)|b[p+1]; if(rel>32767) rel-=65536; const at=(cluster+rel)*scale/1e9; if(at>end) end=at; if(t.v===vTrack) frames.push(at); }
+    }
+    p=next;
+  }
+  if(vTrack===null || end<=0) return null;
+  frames.sort((x,y)=>x-y);
+  let lost=0, last=0, stop=0; for(const at of frames){ if(at-last>1){ lost+=at-last; if(!stop) stop=last||0.01; } last=at; }
+  if(end-last>1){ lost+=end-last; if(!stop) stop=last||0.01; }
+  return { duration:end, lost, stop, broken: lost > Math.max(1.5, end*0.08) };
+}
+let scanning=false, scanText='';
+$('scan').onclick=async()=>{
+  if(scanning) return; scanning=true; $('scan').disabled=true; $('scanOut').innerHTML=''; $('scanCopy').style.display='none';
+  const bad=[], failed=[];
+  try{
+    $('scanMsg').textContent='Loading the video list…';
+    const snap=await db.collection('videos').get();
+    const list=snap.docs.map(d=>({id:d.id,...d.data()})).filter(v=>/\.webm($|\?)/i.test(v.videoURL||''));
+    let n=0;
+    for(const v of list){
+      $('scanMsg').textContent='Checking '+(++n)+' of '+list.length+'… broken so far: '+bad.length;
+      try{
+        const r=await fetch(v.videoURL); if(!r.ok) throw new Error('file not found ('+r.status+')');
+        const x=webmPicture(await r.arrayBuffer()); if(!x) throw new Error('could not read this file');
+        if(!x.broken) continue;
+        const why='picture stops at '+Math.round(x.stop)+'s · '+Math.round(x.lost)+'s of '+Math.round(x.duration)+'s without picture';
+        const link='https://gupzy.com/?v='+v.id;
+        bad.push((v.title||'Untitled')+' | '+(v.channelName||'')+' | '+why+' | '+link);
+        $('scanOut').insertAdjacentHTML('beforeend','<div class="c"><div class="t">'+esc(v.title||'Untitled')+' <span class="m">('+esc(v.kind||'')+', '+esc(v.channelName||'')+')</span></div><div class="m er">'+esc(why)+'</div><a href="'+esc(link)+'" target="_blank" rel="noopener" style="color:#8f83ff">Open video</a></div>');
+      }catch(e){ failed.push((v.title||'Untitled')+' | https://gupzy.com/?v='+v.id+' | '+((e&&e.message)||'failed')); }
+    }
+    $('scanMsg').textContent='Done: '+list.length+' checked, '+bad.length+' broken'+(failed.length?', '+failed.length+' could not be checked (included in Copy list)':'')+'.';
+    scanText=['BROKEN ('+bad.length+')',...bad,'','NOT CHECKED ('+failed.length+')',...failed].join('\n');
+    if(bad.length||failed.length) $('scanCopy').style.display='';
+  }catch(e){ $('scanMsg').textContent='Could not check: '+((e&&e.message)||e); }
+  scanning=false; $('scan').disabled=false;
+};
+$('scanCopy').onclick=()=>navigator.clipboard.writeText(scanText).then(()=>{ $('scanCopy').textContent='Copied'; },()=>{ $('scanCopy').textContent='Copy failed'; });
 $('list').onclick=e=>{ const id=e.target.getAttribute&&e.target.getAttribute('data-r'); if(id){ delete state[id]; render(); pump(); } };
 function setS(id,o){ state[id]=Object.assign(state[id]||{},o); render(); }
 async function worker(path,body){
