@@ -4584,14 +4584,22 @@ function compressVideoFile(file, onProgress, opts){
         const chunks = [];
         recorder.ondataavailable = e=>{ if(e.data && e.data.size>0) chunks.push(e.data); };
         recorder.onstop = ()=>{
+          document.removeEventListener('visibilitychange', onHidden);
+          if(!failed && choppy()) failed = new Error('Compressed copy was choppy (phone too slow)');
           if(failed) finish(reject, failed);
           else finish(resolve, new Blob(chunks, { type:'video/webm' }));
         };
         recorder.onerror = e=> fail(e.error || new Error('Compression failed'));
 
+        /* a slow or backgrounded phone stops drawing while the sound keeps recording: such a copy must never be used */
+        let frames = 0, lost = 0, drawnAt = 0;
+        const onHidden = ()=>{ if(document.hidden && !settled) fail(new Error('Compression stopped: keep this screen open')); else if(settled) document.removeEventListener('visibilitychange', onHidden); };
+        document.addEventListener('visibilitychange', onHidden);
+        const choppy = ()=> duration > 1 && (lost > Math.max(0.6, duration*0.03) || frames/duration < 18);
         function drawFrame(){
           if(settled || video.paused || video.ended) return;
           ctx.drawImage(video, 0, 0, w, h);
+          const at = video.currentTime; if(at - drawnAt > 0.2) lost += at - drawnAt; drawnAt = at; frames++;
           if(onProgress && duration) onProgress(Math.min(99, Math.round((video.currentTime/duration)*100)));
           rafId = requestAnimationFrame(drawFrame);
         }

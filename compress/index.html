@@ -20,7 +20,7 @@ button{background:#6c5ce7;border:0;font-weight:700;cursor:pointer}button.g{backg
 <button id="go">Sign in</button><button class="g" id="gg">Sign in with Google</button><div id="lerr" class="er"></div></div>
 <div id="app" style="display:none">
 <div class="c"><span id="who" class="m"></span> <button class="g" id="out" style="width:auto;padding:6px 12px;float:right">Sign out</button>
-<div id="sum" class="t" style="margin-top:6px"></div><div class="m" style="margin-top:6px">At the same time: <input id="par" type="number" min="1" max="8" style="width:70px;display:inline-block;padding:6px"> (lower it if the PC gets slow)</div></div>
+<div id="sum" class="t" style="margin-top:6px"></div><div class="m" style="margin-top:6px">At the same time: <input id="par" type="number" min="1" max="8" style="width:70px;display:inline-block;padding:6px"> (keep 1 on a phone, and keep this screen open)</div></div>
 <div id="list"></div></div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
@@ -98,14 +98,22 @@ function compressVideoFile(file, onProgress, opts){
         const chunks = [];
         recorder.ondataavailable = e=>{ if(e.data && e.data.size>0) chunks.push(e.data); };
         recorder.onstop = ()=>{
+          document.removeEventListener('visibilitychange', onHidden);
+          if(!failed && choppy()) failed = new Error('Compressed copy was choppy (phone too slow)');
           if(failed) finish(reject, failed);
           else finish(resolve, new Blob(chunks, { type:'video/webm' }));
         };
         recorder.onerror = e=> fail(e.error || new Error('Compression failed'));
 
+        /* a slow or backgrounded phone stops drawing while the sound keeps recording: such a copy must never be used */
+        let frames = 0, lost = 0, drawnAt = 0;
+        const onHidden = ()=>{ if(document.hidden && !settled) fail(new Error('Compression stopped: keep this screen open')); else if(settled) document.removeEventListener('visibilitychange', onHidden); };
+        document.addEventListener('visibilitychange', onHidden);
+        const choppy = ()=> duration > 1 && (lost > Math.max(0.6, duration*0.03) || frames/duration < 18);
         function drawFrame(){
           if(settled || video.paused || video.ended) return;
           ctx.drawImage(video, 0, 0, w, h);
+          const at = video.currentTime; if(at - drawnAt > 0.2) lost += at - drawnAt; drawnAt = at; frames++;
           if(onProgress && duration) onProgress(Math.min(99, Math.round((video.currentTime/duration)*100)));
           rafId = requestAnimationFrame(drawFrame);
         }
@@ -182,6 +190,7 @@ async function smartCompressVideo(file, kind, onProgress, opts){
     return out;                                                                    /* not clearly smaller: keep the original */
   }catch(e){
     console.warn('video compression skipped:', e && e.message);
+    out.error = (e && e.message) || 'Compression failed';
     if(must) throw e;
     return out;
   }
@@ -299,6 +308,7 @@ async function processOne(d){
   const file=await download(orig,id);
   setS(id,{msg:'Compressing 0%',pct:0});
   const pr=await smartCompressVideo(file, d.kind==='long'?'long':'upload', p=>setS(id,{msg:'Compressing '+Math.round(p)+'%',pct:Math.round(p)}), {force:!!d.forceTranscode});
+  if(pr.error) throw new Error(pr.error+' — original kept. Reload this page to try again.');
   if(!pr.compressed){ await db.collection('videos').doc(id).update({reviewCopy:false,transcodeLock:firebase.firestore.FieldValue.delete()}); setS(id,{msg:'Already small, kept as it is',done:true,pct:null}); return; }
   setS(id,{msg:'Uploading compressed copy 0%',pct:0});
   const sp=p=>setS(id,{msg:'Uploading compressed copy '+p+'%',pct:p});
@@ -311,7 +321,7 @@ async function processOne(d){
   setS(id,{msg:'Done. '+Math.round(file.size/1048576)+' MB → '+Math.round(pr.file.size/1048576)+' MB, original deleted',done:true,pct:null});
 }
 /* several videos are compressed AT THE SAME TIME (how many: the number box, saved on this device) */
-let maxPar = 5; try{ maxPar = Math.max(1, Math.min(8, +localStorage.getItem('gzcPar') || 5)); }catch(e){}
+let maxPar = 1; try{ maxPar = Math.max(1, Math.min(8, +localStorage.getItem('gzcPar2') || 1)); }catch(e){}
 const running = new Set();
 function runOne(d){
   running.add(d.id); busy = true; setS(d.id,{run:1});
@@ -326,7 +336,7 @@ function pump(){
   const todo = pending().filter(x=>{ const s = state[x.id]||{}; return !running.has(x.id) && !s.err; });
   for(const d of todo){ if(running.size >= maxPar) break; runOne(d); }
 }
-function setPar(n){ maxPar = Math.max(1, Math.min(8, +n || 1)); try{ localStorage.setItem('gzcPar', String(maxPar)); }catch(e){} pump(); }
+function setPar(n){ maxPar = Math.max(1, Math.min(8, +n || 1)); try{ localStorage.setItem('gzcPar2', String(maxPar)); }catch(e){} pump(); }
 window.addEventListener('beforeunload',e=>{ if(busy){ e.preventDefault(); e.returnValue=''; } });
 function start(){
   if(unsub) unsub();
