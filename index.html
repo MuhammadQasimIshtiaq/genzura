@@ -1913,6 +1913,39 @@ function optimizedVideoUrl(url){
   const safe = up && Number(up[1]) >= 1793491200;
   return url.replace('/video/upload/', safe ? '/video/upload/f_mp4,vc_h264:main:4.0,fps_24-30,q_auto,w_720/' : '/video/upload/f_mp4,vc_h264,q_auto,w_720/');
 }
+/* Picture stuck while the sound goes on (this phone cannot keep up with this file): once a second the visible reel / player is
+   checked, and after 3 bad seconds it switches to a lighter copy at the same position. Only stuck videos ever ask for that copy. */
+function gzStuckCheck(v){
+  const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+  if(!q) return false;
+  const src = v.getAttribute('src') || '', t = v.currentTime, shown = q.totalVideoFrames - q.droppedVideoFrames;
+  const p = v.__gzSt; v.__gzSt = { src, t, shown, bad: 0 };
+  if(!p || p.src !== src || v.paused || v.seeking || v.readyState < 2) return false;
+  const moved = t - p.t;
+  if(moved < 0.6 || moved > 1.6) return false;                    /* loop, seek, buffering or a delayed timer */
+  if(shown - p.shown >= 5) return false;                          /* picture is moving */
+  v.__gzSt.bad = p.bad + 1;
+  return v.__gzSt.bad >= 3;
+}
+function gzLightUrl(src){
+  const light = src.replace(/\/video\/upload\/f_mp4,[^\/]*\//, '/video/upload/f_mp4,vc_h264:baseline:3.1,fps_30,q_auto,w_480/');
+  return light === src ? null : light;                            /* null: not a Cloudinary video, or already the light copy */
+}
+setInterval(()=>{
+  if(document.hidden) return;
+  document.querySelectorAll('#shortsScroll video[src], #playerVideo[src]').forEach(v=>{
+    if(v.paused){ v.__gzSt = null; return; }
+    const r = v.getBoundingClientRect(), seen = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    if(r.height <= 0 || seen < r.height*0.6 || !gzStuckCheck(v)) return;
+    const old = v.getAttribute('src'), light = gzLightUrl(old); if(!light) return;
+    const at = v.currentTime;
+    const go = (url)=>{ v.src = url; v.addEventListener('loadedmetadata', ()=>{ try{ v.currentTime = at; }catch(e){} }, {once:true}); v.play().catch(()=>{}); };
+    const back = ()=>{ if(v.getAttribute('src') === light) go(old); };      /* light copy not ready: keep the normal one */
+    v.addEventListener('error', back, {once:true});
+    v.addEventListener('playing', ()=> v.removeEventListener('error', back), {once:true});
+    go(light);
+  });
+}, 1000);
 /* transparent 1x1 poster: stops Android WebView from drawing its big grey play-icon placeholder */
 const BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 function reelPoster(s){
