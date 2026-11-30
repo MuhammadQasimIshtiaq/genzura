@@ -1511,26 +1511,20 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
       <div></div>
     </div>
     <div id="chBanner" style="display:none;"></div>
-    <div class="pf-head">
-      <div class="pf-head-text">
-        <h2 id="chName">—</h2>
-        <div class="handle" id="chHandle">@—</div>
-      </div>
-      <div class="pf-avatar-wrap">
-        <div class="avatar-big pf-avatar" id="chAvatarBig"></div>
-      </div>
+    <div class="fl-row">
+      <div class="fl-av"><div class="avatar-big pf-avatar" id="chAvatarBig"></div></div>
+      <div class="fl-stats"><div><b id="chPosts">0</b><span>Posts</span></div><div><b id="chFollowers">0</b><span>Followers</span></div><div><b id="chFollowing">0</b><span>Following</span></div><div><b id="chLikes">0</b><span>Likes</span></div></div>
     </div>
-    <div class="pf-stats">
-      <div><b id="chFollowing">0</b><span>Following</span></div>
-      <div><b id="chFollowers">0</b><span>Followers</span></div>
-      <div><b id="chLikes">0</b><span>Likes</span></div>
-    </div>
+    <h2 class="fl-name" id="chName">—</h2>
+    <div class="fl-handle" id="chHandle">@—</div>
     <div class="stats" id="chStats" style="display:none;"></div>
-    <div class="pf-bio desc-clamp" id="chDesc"></div>
-    <div class="pf-chips"><div class="cat-badge" id="chCat">—</div><div id="chBadgeRow"></div></div>
+    <div class="fl-chips"><span class="fl-chip" id="chLevel">FRESH</span><div id="chBadgeRow"></div></div>
+    <div class="fl-bio desc-clamp" id="chDesc"></div>
+    <div class="fl-info" id="chInfo"></div>
     <div class="pf-actions"><button class="pf-pill join-btn-small" id="chJoinBtn">Follow</button>
       <button class="call-pill cl-hide" id="chCallVoice" aria-label="Voice call"><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>Call</button>
-      <button class="call-pill cl-hide" id="chCallVideo" aria-label="Video call"><svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>Video</button></div>
+      <button class="call-pill cl-hide" id="chCallVideo" aria-label="Video call"><svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>Video</button>
+      <button class="pf-pill" id="chShareBtn" type="button">➤ Share</button></div>
     <div class="pf-tabs">
       <button class="pf-tab active" aria-label="Videos"><svg viewBox="0 0 24 24"><line x1="6" y1="5" x2="6" y2="19"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button>
     </div>
@@ -5194,6 +5188,13 @@ function fastGet(ref){
     return server;
   }).catch(()=> server);
 }
+/* "Posts" number on a channel page = videos + photo posts (they load separately) */
+function chPostCount(channelId, key, n){
+  const el = document.getElementById('chPosts');
+  if(!el || el.dataset.ch !== channelId) return;
+  el.dataset[key] = n;
+  el.textContent = fmtCount((Number(el.dataset.v)||0) + (Number(el.dataset.p)||0));
+}
 async function openChannelScreen(channelId, fallbackName, fallbackLogo){
   /* start every network read at once, show the screen immediately (before: one read after another = several seconds) */
   const _chP = fastGet(db.collection('channels').doc(channelId));
@@ -5211,7 +5212,14 @@ async function openChannelScreen(channelId, fallbackName, fallbackLogo){
   document.getElementById('chAvatarBig').style.background = fallbackLogo ? 'transparent' : colorFor(fallbackName);
   document.getElementById('chAvatarBig').innerHTML = fallbackLogo ? `<img src="${safeUrl(fallbackLogo)}">` : initials(fallbackName);
   document.getElementById('chVideosContainer').innerHTML = `<div class="empty-state">Loading...</div>`;
-  ['chFollowing','chFollowers','chLikes'].forEach(id=>{ document.getElementById(id).textContent = '0'; });
+  ['chFollowing','chFollowers','chLikes','chPosts'].forEach(id=>{ document.getElementById(id).textContent = '0'; });
+  { /* clear the previous person's details while this one loads */
+    const pc = document.getElementById('chPosts'); pc.dataset.ch = channelId; pc.dataset.v = '0'; pc.dataset.p = '0';
+    ['chDesc','chInfo','chBadgeRow'].forEach(id=>{ document.getElementById(id).textContent = ''; });
+    document.getElementById('chHandle').textContent = '@—';
+    document.getElementById('chLevel').textContent = 'FRESH';
+    document.getElementById('chShareBtn').onclick = ()=>{ const n = document.getElementById('chName').textContent || 'Gupzy'; atShare({ title: n, text: `Check out ${n} on Gupzy!`, url: `${location.origin}${location.pathname}?c=${channelId}` }); };
+  }
   /* how many channels this person follows */
   db.collection('subscriptions').where('subscriberId','==',channelId).get()
     .then(sn=>{ document.getElementById('chFollowing').textContent = fmtCount(sn.size); }).catch(()=>{});
@@ -5221,12 +5229,6 @@ async function openChannelScreen(channelId, fallbackName, fallbackLogo){
     const ch = doc.exists ? doc.data() : { name: fallbackName, logoURL: fallbackLogo };
     document.getElementById('chName').textContent = ch.name;
     document.getElementById('chHandle').textContent = '@' + ch.name.toLowerCase().replace(/[^a-z0-9]+/g,'');
-    document.getElementById('chCat').textContent = ch.category || '—';
-    const extraBits = [];
-    if(ch.countryPublic && ch.country) extraBits.push(ch.country);
-    if(ch.genderPublic && ch.gender) extraBits.push(ch.gender);
-    document.getElementById('chCat').textContent = [ch.category, ...extraBits].filter(Boolean).join(' · ') || '—';
-
     const chDescEl = document.getElementById('chDesc');
     chDescEl.textContent = ch.desc || '';
     chDescEl.classList.remove('has-more');
@@ -5237,6 +5239,17 @@ async function openChannelScreen(channelId, fallbackName, fallbackLogo){
     const joinedDate = ch.createdAt ? ch.createdAt.toDate().toLocaleDateString('en-US',{month:'long', day:'numeric', year:'numeric'}) : '—';
     document.getElementById('chDescJoined').textContent = `Joined ${joinedDate}`;
     document.getElementById('chDescMonetized').textContent = ch.monetized ? '✓ Monetized channel' : 'Not monetized';
+    { /* same info lines as the own profile; gender and country only when the person made them public */
+      const n = Number(ch.subscriberCount)||0;
+      document.getElementById('chLevel').textContent = n<100 ? 'FRESH' : n<1000 ? 'RISING' : n<10000 ? 'POPULAR' : 'STAR';
+      const flags = { Pakistan:'🇵🇰', India:'🇮🇳', Bangladesh:'🇧🇩', 'United States':'🇺🇸', 'United Kingdom':'🇬🇧', Canada:'🇨🇦', Australia:'🇦🇺' };
+      const rows = [];
+      if(ch.genderPublic && ch.gender) rows.push(['👤', ch.gender]);
+      if(ch.createdAt) rows.push(['📅', 'Joined on ' + ch.createdAt.toDate().toLocaleDateString('en-GB',{day:'2-digit', month:'short', year:'numeric'})]);
+      if(ch.countryPublic && ch.country) rows.push(['📍', `Lives in ${ch.country} ${flags[ch.country]||''}`]);
+      if(ch.category) rows.push(['🏷️', ch.category]);
+      document.getElementById('chInfo').innerHTML = rows.map(r=>`<div>${r[0]} <span>${escapeHtml(r[1])}</span></div>`).join('');
+    }
 
     document.getElementById('chStats').textContent = `${ch.subscriberCount||0} followers`;
     document.getElementById('chFollowers').textContent = fmtCount(ch.subscriberCount||0);
@@ -5299,6 +5312,7 @@ async function openChannelScreen(channelId, fallbackName, fallbackLogo){
     const isOwn = !!(currentUser && channelId === currentUser.uid);
     const shown = [];
     list.forEach((v,i)=>{ if(isOwn || (v.visibility || 'Public') === 'Public') shown.push({v, i}); });
+    chPostCount(channelId, 'v', shown.length);
     const c = document.getElementById('chVideosContainer');
     c.innerHTML = '';
     if(shown.length===0){ c.innerHTML = `<div class="empty-state">This channel hasn't uploaded any videos yet.</div>`; return; }
@@ -9311,7 +9325,7 @@ window.openChannelScreen=openChannelScreen=async function(id,name,logo){
   if(!box){box=document.createElement('div');box.id='chPostsBox';$('chVideosContainer').before(box);
     box.onclick=e=>{const t=e.target.closest('.ig-gp');if(t)openPost(cachePosts[t.dataset.pid]);};}
   box.innerHTML='';
-  fetchPosts(id).then(a=>{if(a.length)box.innerHTML='<div class="ig-sec">Posts</div>'+gridHTML(a,'');}).catch(()=>{});
+  fetchPosts(id).then(a=>{if(chCur!==id)return;chPostCount(id,'p',a.length);if(a.length)box.innerHTML='<div class="ig-sec">Posts</div>'+gridHTML(a,'');}).catch(()=>{});
   return r;
 };
 
@@ -14485,6 +14499,23 @@ document.addEventListener('pointerdown',function(e){
 })();
 </script>
 <!-- ===== FRIEND-LINE STYLE PROFILE + MENU (step 1-2) ===== -->
+<style id="flChCss">
+/* other people's profile page: same look as the own profile */
+#channelScreen .fl-name{margin:0;line-height:1.25}
+#channelScreen .fl-chips{align-items:center}
+#channelScreen .fl-chips .badge-row{margin:0;padding:0}
+#channelScreen .fl-info:empty,#channelScreen .fl-bio:empty{display:none}
+#channelScreen .desc-clamp{display:-webkit-box}
+#channelScreen .desc-clamp:empty{display:none}
+#channelScreen #gzProfMood,#channelScreen .cv-spark{margin:8px 0 0 20px}
+#channelScreen .pf-actions{display:flex;flex-wrap:wrap;gap:12px;padding:18px 20px 0}
+#channelScreen .pf-actions>button{flex:1 1 28%;min-width:0;margin:0!important;border-radius:12px;padding:13px 6px;font-size:16px;font-weight:700;background:transparent;border:1px solid var(--border);color:var(--text);line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+#channelScreen .pf-actions>#chJoinBtn{order:-3;background:var(--accent2);border-color:var(--accent2);color:#fff}
+#channelScreen .pf-actions>#chJoinBtn.joined{background:transparent;border-color:var(--border);color:var(--text)}
+#channelScreen .pf-actions>#chMsgBtn{order:-2;background:rgba(74,92,255,.14);border-color:transparent;color:var(--accent2)}
+#channelScreen .pf-actions>#chShareBtn{order:5}
+#channelScreen .pf-actions>.hidden,#channelScreen .pf-actions>.cl-hide{display:none!important}
+</style>
 <style id="flCss">
 #profileView .pf-topbar,#profileView .pf-head,#profileView .pf-stats,#profileView .pf-bio,#profileView .pf-chips,#profileView .pf-actions{display:none!important}
 #flProf{padding-bottom:4px}
