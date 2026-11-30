@@ -1946,6 +1946,25 @@ setInterval(()=>{
     go(light);
   });
 }, 1000);
+/* Video check: open the site with &debug=1 to see (and copy) what the visible video is really doing */
+if(/[?&]debug=1(&|$)/.test(location.search)) addEventListener('load', ()=>{
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:8px;right:8px;top:60px;z-index:2147483647;background:rgba(0,0,0,.85);color:#0f0;font:11px/1.45 monospace;padding:8px;border-radius:8px;word-break:break-all';
+  const txt = document.createElement('div'); txt.style.whiteSpace = 'pre-wrap';
+  const btn = document.createElement('button'); btn.textContent = 'Copy'; btn.style.cssText = 'margin-top:6px;padding:8px 20px;font-weight:700';
+  btn.onclick = ()=>{ navigator.clipboard.writeText(txt.textContent).then(()=>{ btn.textContent = 'Copied'; }, ()=>{ btn.textContent = 'Press and hold the text to copy'; }); };
+  box.append(txt, btn); document.body.appendChild(box);
+  setInterval(()=>{
+    const v = [...document.querySelectorAll('#shortsScroll video[src], #playerVideo[src]')].find(x=>{ const r = x.getBoundingClientRect(); return r.height > 0 && r.top < innerHeight*0.5 && r.bottom > innerHeight*0.5; });
+    if(!v){ txt.textContent = 'No video on screen'; return; }
+    const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : {};
+    txt.textContent = [ 'url: ' + v.getAttribute('src'), 'size: ' + v.videoWidth + 'x' + v.videoHeight,
+      'time: ' + v.currentTime.toFixed(1) + ' / ' + (v.duration||0).toFixed(1) + (v.paused ? ' (paused)' : ''),
+      'frames: ' + q.totalVideoFrames + '  dropped: ' + q.droppedVideoFrames,
+      'ready: ' + v.readyState + '  network: ' + v.networkState + '  error: ' + (v.error ? v.error.code : 'none'),
+      'phone: ' + navigator.userAgent ].join('\n');
+  }, 1000);
+});
 /* transparent 1x1 poster: stops Android WebView from drawing its big grey play-icon placeholder */
 const BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 function reelPoster(s){
