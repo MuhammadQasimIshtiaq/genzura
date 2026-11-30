@@ -1907,7 +1907,11 @@ document.addEventListener('error', function(e){
 function optimizedVideoUrl(url){
   if(url && url.indexOf(GZ_VIDEO_OLD) === 0) return GZ_VIDEO_NEW + url.slice(GZ_VIDEO_OLD.length);
   if(!url || !url.includes('/video/upload/')) return url;
-  return url.replace('/video/upload/', '/video/upload/f_mp4,vc_h264,q_auto,w_720/');
+  /* uploads from November 2026 on: ask for the version every phone can decode (8-bit "main" profile, at most 30 fps) - some new
+     phone videos played their sound while the picture stuck. Older uploads keep their address, so they are not converted again. */
+  const up = /\/v(\d{10})\//.exec(url);
+  const safe = up && Number(up[1]) >= 1793491200;
+  return url.replace('/video/upload/', safe ? '/video/upload/f_mp4,vc_h264:main:4.0,fps_24-30,q_auto,w_720/' : '/video/upload/f_mp4,vc_h264,q_auto,w_720/');
 }
 /* transparent 1x1 poster: stops Android WebView from drawing its big grey play-icon placeholder */
 const BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
