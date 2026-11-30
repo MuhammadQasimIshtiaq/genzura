@@ -620,7 +620,7 @@ function dash(){
   const t = totals(), c = currentChannel || {};
   const P = S.posts, last = P[0], rank = last ? ([...P].sort((a,b)=>(b.likesCount||0)-(a.likesCount||0)).findIndex(v=>v.id===last.id)+1) : 0;
   const top = [...P].sort((a,b)=>(b.likesCount||0)-(a.likesCount||0)).slice(0,5), newSubs = sum(subSeries());
-  let h = '<div class="st-chan"><div class="av" style="background:'+colorFor(c.name||'A')+'">'+(c.logoURL?'<img src="'+E(c.logoURL)+'">':E(((c.name||'A')[0]||'A').toUpperCase()))+'</div><div><div style="font-size:24px;font-weight:700">'+E(c.name||'My channel')+'</div><div class="st-big" style="margin-top:2px">'+nf(t.followers)+'</div><div class="st-k">Total followers</div></div></div>';
+  let h = '<div class="st-chan"><div class="av" style="background:'+colorFor(c.name||'A')+'">'+(c.logoURL?'<img src="'+E(c.logoURL)+'">':E(((c.name||'A')[0]||'A').toUpperCase()))+'</div><div><div style="font-size:24px;font-weight:700" data-tk="'+E((currentUser&&currentUser.uid)||'')+'">'+E(c.name||'My channel')+'</div><div class="st-big" style="margin-top:2px">'+nf(t.followers)+'</div><div class="st-k">Total followers</div></div></div>';
   h += '<div class="st-dgrid"><div class="st-sec sa"><h2>Channel analytics</h2><div class="st-row"><div class="st-card"><div class="st-k">Followers</div><div class="st-big">'+(newSubs>0?'+':'')+nf(newSubs)+'</div><div class="st-sub">Last 28 days</div></div><div class="st-card"><div class="st-k">Posts</div><div class="st-big">'+nf(P.length)+'</div><div class="st-sub">All time</div></div></div>';
   h += '<div class="st-row" style="margin-top:12px"><div class="st-card"><div class="st-k">Likes</div><div class="st-big">'+nf(t.likes)+'</div><div class="st-sub">All time</div></div><div class="st-card"><div class="st-k">Comments</div><div class="st-big">'+nf(t.comments)+'</div><div class="st-sub">All time</div></div></div>';
   h += '</div><div class="st-sec sl"><h2>Latest post</h2>';
@@ -666,7 +666,7 @@ function analytics(){
 async function recentFollowers(list){
   const box=el('stRecentF'); if(!box) return;
   if(!list.length){ box.innerHTML='<div class="st-empty">No followers yet</div>'; return; }
-  const rows=await Promise.all(list.map(async s=>{ let nm='User', bd=''; try{ const d=await db.collection('channels').doc(s.subscriberId).get(); if(d.exists){ nm=d.data().name||nm; try{ bd=window.__stBadgeHTML(d.data(), s.subscriberId); }catch(e){} } }catch(e){} return '<div class="st-vrow"><div class="st-vt"><b>'+E(nm)+bd+'</b></div><span class="st-sub">'+ago(s.joinedAt)+'</span></div>'; }));
+  const rows=await Promise.all(list.map(async s=>{ let nm='User'; try{ const d=await db.collection('channels').doc(s.subscriberId).get(); if(d.exists){ nm=d.data().name||nm; } }catch(e){} return '<div class="st-vrow"><div class="st-vt"><b data-tk="'+E(s.subscriberId||'')+'">'+E(nm)+'</b></div><span class="st-sub">'+ago(s.joinedAt)+'</span></div>'; }));
   const b2=el('stRecentF'); if(b2) b2.innerHTML=rows.join('');
 }
 function community(){
@@ -674,7 +674,7 @@ function community(){
   const unh=S.cm.filter(c=>!c.creatorHeart).length;
   let h='<div class="st-row" style="margin-top:6px"><div class="st-card"><div class="st-k">Recent comments</div><div class="st-big">'+S.cm.length+'</div></div><div class="st-card"><div class="st-k">Unliked comments</div><div class="st-big">'+unh+'</div></div></div><h2>Comments</h2>';
   if(!S.cm.length) return h+'<div class="st-empty">No comments yet</div>';
-  return h+S.cm.map((c,i)=>'<div class="st-cm"><div class="top"><div class="vt">'+E(c.vTitle)+'</div>'+(c.vThumb?'<div class="st-th" style="width:52px;height:52px;background-image:url(\''+E(c.vThumb)+'\')"></div>':'')+'</div><div class="who"><div class="a" style="background:'+colorFor(c.authorName||'U')+'">'+(c.authorLogo?'<img src="'+E(c.authorLogo)+'">':E(((c.authorName||'U')[0]||'U').toUpperCase()))+'</div><div style="flex:1;min-width:0"><div class="nm">'+E(c.authorName||'User')+' &middot; '+ago(c.createdAt)+'</div><div class="tx">'+E(c.text)+'</div></div></div><div class="acts"><button data-heart="'+i+'" class="'+(c.creatorHeart?'on':'')+'">'+(c.creatorHeart?'&#10084;&#65039;':'&#9825;')+'</button><button data-delc="'+i+'">&#128465;</button></div></div>').join('');
+  return h+S.cm.map((c,i)=>'<div class="st-cm"><div class="top"><div class="vt">'+E(c.vTitle)+'</div>'+(c.vThumb?'<div class="st-th" style="width:52px;height:52px;background-image:url(\''+E(c.vThumb)+'\')"></div>':'')+'</div><div class="who"><div class="a" style="background:'+colorFor(c.authorName||'U')+'">'+(c.authorLogo?'<img src="'+E(c.authorLogo)+'">':E(((c.authorName||'U')[0]||'U').toUpperCase()))+'</div><div style="flex:1;min-width:0"><div class="nm"><span data-tk="'+E(c.authorId||'')+'">'+E(c.authorName||'User')+'</span> &middot; '+ago(c.createdAt)+'</div><div class="tx">'+E(c.text)+'</div></div></div><div class="acts"><button data-heart="'+i+'" class="'+(c.creatorHeart?'on':'')+'">'+(c.creatorHeart?'&#10084;&#65039;':'&#9825;')+'</button><button data-delc="'+i+'">&#128465;</button></div></div>').join('');
 }
 async function loadComments(){
   const out=[];
@@ -706,7 +706,7 @@ async function openPostAnalytics(p){
   let h = '<div class="st-row" style="margin-top:6px"><div class="st-card"><div class="st-k">Likes</div><div class="st-big">'+nf(likes)+'</div><div class="st-sub">All time</div></div><div class="st-card"><div class="st-k">Comments</div><div class="st-big">'+nf(cmts)+'</div><div class="st-sub">All time</div></div></div>';
   h += '<div class="st-row" style="margin-top:12px"><div class="st-card"><div class="st-k">Interactions</div><div class="st-big">'+nf(likes+cmts)+'</div><div class="st-sub">Likes + comments</div></div><div class="st-card"><div class="st-k">Vs followers</div><div class="st-big">'+reach+'%</div><div class="st-sub">Interactions per follower</div></div></div>';
   h += '<div style="height:12px"></div>' + (noLog ? '<div class="st-card"><div class="st-k">Likes per day</div><div class="st-empty">Daily graph is not available right now.</div></div>' : metric('Likes per day', '+'+nf(like28), 'Last 28 days', likeDays));
-  h += '<div class="st-card"><div class="st-k">Latest comments</div>' + (cms.length ? cms.map(c=>'<div class="st-vrow"><div class="st-vt"><b>'+E(c.authorName||'User')+'</b><span>'+E(c.text||'')+'</span></div><span class="st-sub">'+ago(c.createdAt)+'</span></div>').join('') : '<div class="st-empty">No comments yet</div>') + '</div>';
+  h += '<div class="st-card"><div class="st-k">Latest comments</div>' + (cms.length ? cms.map(c=>'<div class="st-vrow"><div class="st-vt"><b data-tk="'+E(c.authorId||'')+'">'+E(c.authorName||'User')+'</b><span>'+E(c.text||'')+'</span></div><span class="st-sub">'+ago(c.createdAt)+'</span></div>').join('') : '<div class="st-empty">No comments yet</div>') + '</div>';
   const b = el('paBody'); if(b) b.innerHTML = h;
 }
 
@@ -850,7 +850,7 @@ function render(){
   const b=el('stBody'); if(!b) return;
   if(!S.loaded){ b.innerHTML='<div class="st-empty">Loading Studio…</div>'; return; }
   const keep=b.scrollTop;
-  const sc=el('stSideChan'); if(sc){ const c=currentChannel||{}; sc.innerHTML='<div class="av" style="background:'+colorFor(c.name||'A')+'">'+(c.logoURL?'<img src="'+E(c.logoURL)+'">':E(((c.name||'A')[0]||'A').toUpperCase()))+'</div><b>Your channel</b><span>'+E(c.name||'My channel')+'</span>'; }
+  const sc=el('stSideChan'); if(sc){ const c=currentChannel||{}; sc.innerHTML='<div class="av" style="background:'+colorFor(c.name||'A')+'">'+(c.logoURL?'<img src="'+E(c.logoURL)+'">':E(((c.name||'A')[0]||'A').toUpperCase()))+'</div><b>Your channel</b><span data-tk="'+E((currentUser&&currentUser.uid)||'')+'">'+E(c.name||'My channel')+'</span>'; }
   b.innerHTML=({dash,content,analytics,community,earn}[S.tab]||dash)();
   el('stNav').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.t===S.tab));
   b.scrollTop=keep;
@@ -1033,25 +1033,50 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 var ADMIN='zLq96Q4K6iNJoUHDxrE0GwBL1vk1';
 function kind(x,uid){ return uid===ADMIN?'adm':((x&&(x.referredByAdmin||Number(x.blueUntil)>Date.now()))?'blue':''); }
 function tier(x){ var n=Number(x&&x.subscriberCount)||0; return n>=10000?'diamond':n>=1000?'gold':n>=100?'silver':''; }
-window.__stBadgeHTML=function(x,uid){ var k=kind(x,uid); return k?'<span class="stbn '+k+'">'+(k==='adm'?'A':'✓')+'</span>':''; };
-function avHTML(x,uid){ var k=kind(x,uid), t=tier(x); return (k?'<div class="stb '+k+'">'+(k==='adm'?'A':'✓')+'</div>':'')+(t?'<div class="stb tier '+t+'">A</div>':''); }
+function avHTML(x,uid){ var k=kind(x,uid), t=tier(x); return (k==='adm'?'<div class="stb adm">A</div>':'')+(t?'<div class="stb tier '+t+'">A</div>':''); }
 var q=false;
 function run(){
   q=false;
   try{
     if(typeof currentUser==='undefined'||!currentUser||typeof currentChannel==='undefined'||!currentChannel) return;
-    var uid=currentUser.uid, h=avHTML(currentChannel,uid), nb=window.__stBadgeHTML(currentChannel,uid);
+    var uid=currentUser.uid, h=avHTML(currentChannel,uid);
     document.querySelectorAll('#stAvBtn,.st-chan .av,#stSideChan .av,.st-sidechan .av').forEach(function(el){
       if(!el.querySelector('.stb') && h) el.insertAdjacentHTML('beforeend',h);
     });
-    if(nb){
-      document.querySelectorAll('.st-chan > div:nth-child(2) > div:first-child,#stSideChan span').forEach(function(el){
-        if(!el.querySelector('.stbn')) el.insertAdjacentHTML('beforeend',nb);
-      });
-    }
   }catch(e){}
 }
 try{ new MutationObserver(function(){ if(!q){ q=true; setTimeout(run,100); } }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+})();
+</script>
+<style id="gzTickCss">
+/* blue tick right after the name */
+gz-vt{display:inline-block;width:.95em;height:.95em;min-width:12px;min-height:12px;margin-left:4px;vertical-align:-.12em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%231d9bf0'/%3E%3Cpath d='M6.8 12.4l3.4 3.4 7-7' fill='none' stroke='white' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+</style>
+<script id="gzTick">
+/* any element with data-tk="<uid>" shows the blue tick after its text when that channel has one */
+(function(){
+var cache={}, q=false;
+function has(x){ return !!(x && (x.referredByAdmin || Number(x.blueUntil)>Date.now())); }
+function isBlue(u){
+  var o=cache[u]; if(o && Date.now()-o.t<600000) return o.p;
+  var p=firebase.firestore().collection('channels').doc(u).get().then(function(d){ return has(d.exists?d.data():null); }).catch(function(){ delete cache[u]; return false; });
+  cache[u]={t:Date.now(),p:p}; return p;
+}
+function paint(){
+  q=false;
+  document.querySelectorAll('[data-tk]').forEach(function(el){
+    var u=el.getAttribute('data-tk'), t=el.querySelector(':scope>gz-vt');
+    if(t){ if(t.getAttribute('u')===u) return; t.remove(); }
+    if(!u) return;
+    isBlue(u).then(function(b){
+      if(!b || el.getAttribute('data-tk')!==u || el.querySelector(':scope>gz-vt')) return;
+      var n=document.createElement('gz-vt'); n.setAttribute('u',u); n.setAttribute('title','Verified'); el.appendChild(n);
+    });
+  });
+}
+function queue(){ if(!q){ q=true; setTimeout(paint,150); } }
+try{ new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tk']}); }catch(e){}
+queue();
 })();
 </script>
 </body></html>

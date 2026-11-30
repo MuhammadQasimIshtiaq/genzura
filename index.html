@@ -389,8 +389,6 @@
   /* bigger badges for the big profile / channel-page avatar (same badges as the small header avatar) */
   .avatar-big .ch-badge-blue,.avatar-big .ch-badge-admin{width:26px;height:26px;font-size:14px;border-width:3px;right:-4px;bottom:-4px;}
   .avatar-big .ch-badge-tier{border-width:3px;left:-4px;bottom:-4px;}
-  .ch-badge-blue.on-admin{display:none;}
-  .avatar-big .ch-badge-blue.on-admin,.avatar-big.pf-avatar .ch-badge-blue.on-admin{display:flex;left:auto;right:-4px;bottom:-4px;}
   .avatar-big .ch-badge-tier.silver{width:24px;height:24px;font-size:13px;}
   .avatar-big .ch-badge-tier.gold{width:28px;height:28px;font-size:15px;}
   .avatar-big .ch-badge-tier.diamond{width:32px;height:32px;font-size:17px;}
@@ -1938,11 +1936,7 @@ function avatarBadgeOverlayHTML(ch, channelId){
   let html = '';
   if(channelId && ADMIN_UIDS.includes(channelId)){
     html += `<div class="ch-badge-admin">A</div>`;
-    /* admin can have the blue tick too: shown only on the big profile avatars, opposite the A badge */
-    if(ch.referredByAdmin || Number(ch.blueUntil) > Date.now()) html += `<div class="ch-badge-blue on-admin">✓</div>`;
-  }else if(ch.referredByAdmin || Number(ch.blueUntil) > Date.now()){
-    html += `<div class="ch-badge-blue">✓</div>`;
-  }
+  }   /* the blue tick is shown next to the name (data-tk), not on the avatar */
   const tier = getFollowerTier(ch.subscriberCount);
   if(tier) html += `<div class="ch-badge-tier ${tier}">A</div>`;
   try{ if(window.GZPM) html += window.GZPM.avatarHTML(ch); }catch(e){}   /* Premium: animated ring + crown/star */
@@ -1956,22 +1950,21 @@ function channelBadgeRowHTML(ch){
 }
 /* one fetch per channel (even if many cards for the same channel appear at once) — cached as a Promise */
 const _channelBadgeCache = {};
+async function channelBadgeData(channelId){
+  if(typeof currentUser !== 'undefined' && currentUser && channelId === currentUser.uid && typeof currentChannel !== 'undefined' && currentChannel) return currentChannel;  /* my own: already loaded */
+  if(!_channelBadgeCache[channelId]){
+    _channelBadgeCache[channelId] = db.collection('channels').doc(channelId).get()
+      .then(doc=> doc.exists ? { referredByAdmin: doc.data().referredByAdmin, blueUntil: doc.data().blueUntil, subscriberCount: doc.data().subscriberCount, premiumUntil: doc.data().premiumUntil, pm: doc.data().pm } : null)
+      .catch(()=>{ delete _channelBadgeCache[channelId]; return undefined; });
+  }
+  return _channelBadgeCache[channelId];
+}
 /* returns false when the channel could not be read (caller retries), true otherwise */
 async function applyChannelBadgeToAvatar(channelId, avatarEl){
   if(!channelId || !avatarEl) return true;
   try{
-    let chData;
-    if(typeof currentUser !== 'undefined' && currentUser && channelId === currentUser.uid && typeof currentChannel !== 'undefined' && currentChannel){
-      chData = currentChannel;                                   /* my own badges: already loaded, no fetch needed */
-    }else{
-      if(!_channelBadgeCache[channelId]){
-        _channelBadgeCache[channelId] = db.collection('channels').doc(channelId).get()
-          .then(doc=> doc.exists ? { referredByAdmin: doc.data().referredByAdmin, blueUntil: doc.data().blueUntil, subscriberCount: doc.data().subscriberCount, premiumUntil: doc.data().premiumUntil, pm: doc.data().pm } : null)
-          .catch(()=>{ delete _channelBadgeCache[channelId]; return undefined; });
-      }
-      chData = await _channelBadgeCache[channelId];
-      if(chData === undefined) return false;                     /* read failed -> retry later */
-    }
+    const chData = await channelBadgeData(channelId);
+    if(chData === undefined) return false;                       /* read failed -> retry later */
     if(!chData || !document.body.contains(avatarEl)) return true;
     if(avatarEl.querySelector('.ch-badge-blue,.ch-badge-admin,.ch-badge-tier,.pm-ring,.pm-crown')) return true; /* already has its badges */
     const html = avatarBadgeOverlayHTML(chData, channelId);
@@ -2723,6 +2716,7 @@ function applyChannelToUI(){
   headerAv.innerHTML = currentChannel.logoURL ? `<img src="${safeUrl(currentChannel.logoURL)}">` : initials(currentChannel.name);
   { const hb = avatarBadgeOverlayHTML(currentChannel, currentUser.uid); headerAv.classList.toggle('has-badge', !!hb); if(hb) headerAv.insertAdjacentHTML('beforeend', hb); }
   document.getElementById('profileName').textContent = currentChannel.name;
+  document.getElementById('profileName').setAttribute('data-tk', currentUser.uid);
   document.getElementById('profileHandle').textContent = '@' + (currentChannel.channelId || currentChannel.name.toLowerCase().replace(/[^a-z0-9]+/g,''));
   document.getElementById('profileCat').textContent = currentChannel.category;
   { const d = document.getElementById('profileDesc'); d.textContent = currentChannel.desc || ''; d.style.display = currentChannel.desc ? '' : 'none'; }
@@ -3264,6 +3258,7 @@ function appendShortsBatch(scroll){
     slide._hydrate = function(){
       if(slide._hydrated) return;
       slide._hydrated = true;
+      { const nm = slide.querySelector('.ch-name-text'); if(nm) nm.setAttribute('data-tk', s.channelId||''); }
       /* channel badges (blue referral + follower-tier) on the feed avatar — cached per channelId so revisits/loops don't re-fetch */
       applyChannelBadgeToAvatar(s.channelId, slide.querySelector('.ch .avatar'));
 
@@ -4069,7 +4064,7 @@ function renderJoin(subs){
     c.insertAdjacentHTML('beforeend', `
       <div class="join-list-item">
         <div class="avatar ch-clickable" data-bduid="${s.channelId||''}" data-ch="${escapeHtml(s.channelId)}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="background:${colorFor(s.channelName)};cursor:pointer;">${s.channelLogo ? `<img src="${safeUrl(s.channelLogo)}">` : initials(s.channelName)}</div>
-        <div class="info ch-clickable" data-ch="${escapeHtml(s.channelId)}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="cursor:pointer;"><div class="cname">${escapeHtml(s.channelName)}</div><div class="csub">Following</div></div>
+        <div class="info ch-clickable" data-ch="${escapeHtml(s.channelId)}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}" style="cursor:pointer;"><div class="cname" data-tk="${escapeHtml(s.channelId||'')}">${escapeHtml(s.channelName)}</div><div class="csub">Following</div></div>
         <button class="join-btn-small joined" data-ch="${escapeHtml(s.channelId)}" data-chname="${escapeHtml(s.channelName)}" data-chlogo="${s.channelLogo||''}">Following ✓</button>
       </div>`);
     applyChannelBadgeToAvatar(s.channelId, c.lastElementChild.querySelector('.avatar'));
@@ -4237,7 +4232,7 @@ async function performVideoSearch(rawQ){
       <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${safeUrl(v.thumbURL)}">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}<div class="duration">${v.kind==='short'?'Short':'HD'}</div></div>
       <div class="video-info">
         <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${safeUrl(v.channelLogo)}">` : initials(v.channelName)}</div>
-        <div class="meta"><p class="title">${escapeHtml(v.title)}</p><div class="sub">${escapeHtml(v.channelName)} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
+        <div class="meta"><p class="title">${escapeHtml(v.title)}</p><div class="sub"><span data-tk="${escapeHtml(v.channelId||'')}">${escapeHtml(v.channelName)}</span> · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
       </div>`;
     resultsEl.appendChild(card);
     applyChannelBadgeToAvatar(v.channelId, card.querySelector('.video-info .avatar'));
@@ -5060,6 +5055,7 @@ function openPlayer(item){
   document.getElementById('plTitle').textContent = item.title;
   document.getElementById('plMeta').textContent = `${item.views||0} views · ${timeAgo(item.createdAt)}`;
   document.getElementById('plChName').textContent = item.channelName;
+  document.getElementById('plChName').setAttribute('data-tk', item.channelId||'');
   document.getElementById('plDesc').textContent = item.desc || 'No description.';
   const av = document.getElementById('plChAvatar');
   av.style.background = colorFor(item.channelName);
@@ -5133,7 +5129,7 @@ async function renderRelatedVideos(item){
       <div class="thumb-wrap">${v.thumbURL ? `<img class="thumb" src="${safeUrl(v.thumbURL)}" style="object-fit:cover">` : `<div class="thumb" style="background:linear-gradient(135deg,${colorFor(v.title)},${colorFor(v.title+'x')})"></div>`}${d ? `<div class="duration">${d}</div>` : ''}</div>
       <div class="video-info">
         <div class="avatar" data-bduid="${v.channelId||''}" style="background:${colorFor(v.channelName)}">${v.channelLogo ? `<img src="${safeUrl(v.channelLogo)}">` : initials(v.channelName)}</div>
-        <div class="meta"><p class="title">${escapeHtml(v.title)}</p><div class="sub">${escapeHtml(v.channelName)} · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
+        <div class="meta"><p class="title">${escapeHtml(v.title)}</p><div class="sub"><span data-tk="${escapeHtml(v.channelId||'')}">${escapeHtml(v.channelName)}</span> · ${v.views||0} views · ${timeAgo(v.createdAt)}</div></div>
       </div></div>`;
   };
   const shelfOf = arr=> arr.length ? `<div class="rl-shelf"><div class="rl-h"><span class="rl-hi"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#fff" d="M9 7v10l8-5z"/></svg></span>Shorts</div><div class="rl-row">${arr.map(v=>`<div class="rl-sc" data-sid="${escapeHtml(v.id)}">${v.thumbURL ? `<img src="${(typeof reelPoster==='function') ? reelPoster(v) : v.thumbURL}" loading="lazy" alt="">` : ''}<div class="rl-sg"><div class="rl-st">${escapeHtml(v.title)}</div><div class="rl-sv">${v.views||0} views</div></div></div>`).join('')}</div></div>` : '';
@@ -5209,6 +5205,7 @@ async function openChannelScreen(channelId, fallbackName, fallbackLogo){
   channelScreen.classList.add('show');
   if(currentUser && channelId !== currentUser.uid){ blockedMe(channelId).then(b=>{ if(b){ channelScreen.classList.remove('show'); toast('This profile is not available'); } }).catch(()=>{}); }
   document.getElementById('chName').textContent = fallbackName || '—';
+  document.getElementById('chName').setAttribute('data-tk', channelId);
   document.getElementById('chAvatarBig').style.background = fallbackLogo ? 'transparent' : colorFor(fallbackName);
   document.getElementById('chAvatarBig').innerHTML = fallbackLogo ? `<img src="${safeUrl(fallbackLogo)}">` : initials(fallbackName);
   document.getElementById('chVideosContainer').innerHTML = `<div class="empty-state">Loading...</div>`;
@@ -5523,7 +5520,7 @@ function renderComments(comments){
     c.insertAdjacentHTML('beforeend', `
       <div class="comment-item">
         <div class="avatar" data-bduid="${String(cm.authorId||'').replace(/[^\w-]/g,'')}" style="background:${colorFor(cm.authorName)}">${cm.authorLogo ? `<img src="${safeUrl(cm.authorLogo)}">` : initials(cm.authorName)}</div>
-        <div><div class="c-name">${gzEsc(cm.authorName)}${cm.creatorHeart ? ' <span title="Loved by creator">❤️</span>' : ''}</div><div class="c-text">${gzEsc(cm.text)}</div><div class="c-meta">${timeAgo(cm.createdAt)}${(currentUser && cm.authorId!==currentUser.uid) ? ' <a class="gz-rep" data-vcrep="'+gzEsc(cm.id)+'">🚩 Report</a>' : ''}</div></div>
+        <div><div class="c-name"><span data-tk="${gzEsc(cm.authorId||'')}">${gzEsc(cm.authorName)}</span>${cm.creatorHeart ? ' <span title="Loved by creator">❤️</span>' : ''}</div><div class="c-text">${gzEsc(cm.text)}</div><div class="c-meta">${timeAgo(cm.createdAt)}${(currentUser && cm.authorId!==currentUser.uid) ? ' <a class="gz-rep" data-vcrep="'+gzEsc(cm.id)+'">🚩 Report</a>' : ''}</div></div>
       </div>`);
     applyChannelBadgeToAvatar(cm.authorId, c.lastElementChild.querySelector('.avatar'));
   });
@@ -5784,7 +5781,7 @@ if('serviceWorker' in navigator){
       if(g.uid === currentUser.uid) return;
       html += `<div class="st-item" data-act="view" data-uid="${esc(g.uid)}">
         <div class="st-ring ${hasUnseen(g) ? 'unseen' : ''}" data-bduid="${esc(g.uid)}"><div class="st-av">${avatarHtml(g.name, g.logo)}</div></div>
-        <div class="st-name">${esc(g.name)}</div></div>`;
+        <div class="st-name" data-tk="${esc(g.uid)}">${esc(g.name)}</div></div>`;
     });
     tray.innerHTML = html;
     attachTray(tray);
@@ -5928,6 +5925,7 @@ if('serviceWorker' in navigator){
 
     $('svAv').innerHTML = avatarHtml(g.name, g.logo); $('svAv').classList.remove('has-badge'); applyChannelBadgeToAvatar(g.uid, $('svAv'));
     $('svName').textContent = (mine ? 'Your story' : g.name) + (s.cf ? ' ⭐' : '');
+    $('svName').setAttribute('data-tk', mine ? '' : (g.uid||''));
     $('svTime').textContent = ago(ms(s.createdAt) || Date.now());
     $('svCap').textContent = s.caption || '';
     $('svDel').classList.toggle('st-hide', !mine || !!s.pending);
@@ -6465,6 +6463,7 @@ if('serviceWorker' in navigator){
   function showCallUI(peer, type, status){
     $('clAv').innerHTML = avHtml(peer.name, peer.logo);
     $('clName').textContent = peer.name || 'Unknown';
+    $('clName').setAttribute('data-tk', peer.id||'');
     setStatus(status);
     C.remoteVideo = (type === 'video');
     C.speaker = (type === 'video'); nativeSpeaker(C.speaker);
@@ -7343,13 +7342,13 @@ function postHTML(p){
   const long=cap.length>110;
   return `<article class="ig-post" data-pid="${escapeHtml(p.id)}">
    <div class="ig-ph"><div class="ig-av" data-ch data-bduid="${esc(p.uid||'')}" style="background:${p.channelLogo?'transparent':colorFor(p.channelName)}">${av(p.channelName,p.channelLogo)}</div>
-    <div class="ig-who"><b data-ch>${esc(p.channelName)}</b><small>${ago(p.createdAt)}${p.edited?' · edited':''}${(p.capsule&&!lk)?' · ⏳ Time capsule':''}</small></div>
+    <div class="ig-who"><b data-ch data-tk="${esc(p.uid||'')}">${esc(p.channelName)}</b><small>${ago(p.createdAt)}${p.edited?' · edited':''}${(p.capsule&&!lk)?' · ⏳ Time capsule':''}</small></div>
     ${mine?'<button class="ig-more" data-menu title="Options">&#8943;</button>':''}</div>
    ${mediaHTML(p)}
    ${lk?'':(p.tagged&&p.tagged.length)?`<div class="ig-with">With ${p.tagged.map(u=>`<span class="ig-men" data-tguid="${esc(u.uid)}" data-tgn="${esc(u.name||'')}" data-tgl="${esc(u.logo||'')}">@${esc(u.handle||u.name||'user')}</span>`).join(', ')}</div>`:''}
    ${lk?'':`<div class="ig-act"><button class="ig-like ${likedSet[p.id]?'on':''}" data-like>${ICO.heart}</button><button data-cmt>${ICO.cmt}</button><button data-share>${ICO.share}</button>${mine?'':'<button data-prep aria-label="Report" title="Report"><svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></button>'}<button class="ig-save ${savedSet[p.id]?'on':''}" data-save aria-label="Save">${ICO.bm}</button></div>`}
    ${lk?'':`<div class="ig-likes" data-lc>${fmtCount(p.likesCount||0)} likes</div>`}
-   ${cap?`<div class="ig-cap"><b>${esc(p.channelName)}</b><span data-ct>${rich(long?cap.slice(0,110)+'… ':cap)}</span>${long?'<span class="ig-moretxt" data-more>more</span>':''}</div>`:''}
+   ${cap?`<div class="ig-cap"><b data-tk="${esc(p.uid||'')}">${esc(p.channelName)}</b><span data-ct>${rich(long?cap.slice(0,110)+'… ':cap)}</span>${long?'<span class="ig-moretxt" data-more>more</span>':''}</div>`:''}
    ${lk?'':`<button class="ig-vc" data-cmt data-cc>${(p.commentsCount||0)>0?'View all '+fmtCount(p.commentsCount)+' comments':'Add a comment…'}</button>`}</article>`;
 }
 function renderFeed(){
@@ -7473,7 +7472,7 @@ function openComments(p){
 function cHTML(c,isReply){
   const likes=c.likes||[],liked=currentUser&&likes.includes(currentUser.uid),n=likes.length;
   const can=currentUser&&(c.authorId===currentUser.uid||(cp&&cp.uid===currentUser.uid));
-  return `<div class="ig-c" data-id="${escapeHtml(c.id)}"><div class="ig-av" data-bduid="${esc(c.authorId||'')}" style="width:${isReply?26:32}px;height:${isReply?26:32}px;background:${c.authorLogo?'transparent':colorFor(c.authorName)}">${av(c.authorName,c.authorLogo)}</div><div class="t"><b>${esc(c.authorName)}</b>${isReply&&c.replyTo?`<span class="ig-rt">@${esc(c.replyTo)}</span> `:''}${rich(c.text)}<small>${ago(c.createdAt)}${n?' · '+n+' like'+(n>1?'s':''):''} · <a data-rp="${escapeHtml(c.id)}">Reply</a>${can?' · <a data-d="'+escapeHtml(c.id)+'">Delete</a>':''}${(currentUser&&c.authorId!==currentUser.uid)?' <a class="gz-rep" data-crp="'+escapeHtml(c.id)+'">🚩 Report</a>':''}</small></div><button class="clk ${liked?'on':''}" data-cl="${escapeHtml(c.id)}" aria-label="Like">${ICO.heart}</button></div>`;
+  return `<div class="ig-c" data-id="${escapeHtml(c.id)}"><div class="ig-av" data-bduid="${esc(c.authorId||'')}" style="width:${isReply?26:32}px;height:${isReply?26:32}px;background:${c.authorLogo?'transparent':colorFor(c.authorName)}">${av(c.authorName,c.authorLogo)}</div><div class="t"><b data-tk="${esc(c.authorId||'')}">${esc(c.authorName)}</b>${isReply&&c.replyTo?`<span class="ig-rt">@${esc(c.replyTo)}</span> `:''}${rich(c.text)}<small>${ago(c.createdAt)}${n?' · '+n+' like'+(n>1?'s':''):''} · <a data-rp="${escapeHtml(c.id)}">Reply</a>${can?' · <a data-d="'+escapeHtml(c.id)+'">Delete</a>':''}${(currentUser&&c.authorId!==currentUser.uid)?' <a class="gz-rep" data-crp="'+escapeHtml(c.id)+'">🚩 Report</a>':''}</small></div><button class="clk ${liked?'on':''}" data-cl="${escapeHtml(c.id)}" aria-label="Like">${ICO.heart}</button></div>`;
 }
 function renderComments(){
   const L=$('igCl'),keep=L.scrollTop;
@@ -7757,7 +7756,7 @@ function renderTags(){
 function tpRender(list,msg){
   const L=$('igTpL');
   if(!list.length){L.innerHTML='<div class="ig-empty">'+esc(msg||'Search for someone to tag.')+'</div>';return;}
-  L.innerHTML=list.map(u=>`<div class="ig-tpi ${tagged.some(t=>t.uid===u.uid)?'sel':''}" data-u="${esc(u.uid)}"><div class="ig-av" data-bduid="${esc(u.uid||'')}" style="width:40px;height:40px;background:${u.logo?'transparent':colorFor(u.name)}">${av(u.name,u.logo)}</div><div><b>${esc(u.name)}</b>${u.handle?`<small>@${esc(u.handle)}</small>`:''}</div></div>`).join('');
+  L.innerHTML=list.map(u=>`<div class="ig-tpi ${tagged.some(t=>t.uid===u.uid)?'sel':''}" data-u="${esc(u.uid)}"><div class="ig-av" data-bduid="${esc(u.uid||'')}" style="width:40px;height:40px;background:${u.logo?'transparent':colorFor(u.name)}">${av(u.name,u.logo)}</div><div><b data-tk="${esc(u.uid||'')}">${esc(u.name)}</b>${u.handle?`<small>@${esc(u.handle)}</small>`:''}</div></div>`).join('');
   tpRender.cur=list;
 }
 tpRender.cur=[];
@@ -7849,7 +7848,7 @@ async function fixNotifLogos(){
 function nHTML(n){
   const isF=n.type==='follow';
   return `<div class="ig-n ${n.read?'':'unread'}" data-n="${escapeHtml(n.id)}" data-u="${esc(n.fromUid)}"><div class="ig-av" data-bduid="${esc(n.fromUid||'')}" style="width:44px;height:44px;background:${n.fromLogo?'transparent':colorFor(n.fromName)}">${av(n.fromName,n.fromLogo)}</div>
-   <div class="tx"><b>${esc(n.fromName)}</b> ${TXT[n.type]||'sent you a notification.'} ${n.text?esc(n.text):''}<span>${ago(n.createdAt)}</span></div>
+   <div class="tx"><b data-tk="${esc(n.fromUid||'')}">${esc(n.fromName)}</b> ${TXT[n.type]||'sent you a notification.'} ${n.text?esc(n.text):''}<span>${ago(n.createdAt)}</span></div>
    ${isF?`<button class="fb ${myFollowing[n.fromUid]?'joined':''}" data-f="${esc(n.fromUid)}">${myFollowing[n.fromUid]?'Following':'Follow back'}</button>`:(n.thumb?`<img class="th" src="${esc(n.thumb)}" alt="">`:'')}</div>`;
 }
 async function markRead(){
@@ -7987,12 +7986,12 @@ function renderInbox(){
   let a=Object.values(chats).filter(c=>c.lastAt||c.lastText).filter(c=>{if(c.isTemp&&c.expiresAt&&c.expiresAt<Date.now())return false;const p=peerOf(c);if(!p.group){const cl=Number((c.clearedAt||{})[me()])||0;if(cl&&ts(c.lastAt)<=cl)return false;}return p.group||!isBlockedUid(p.id);}).sort((x,y)=>ts(y.lastAt)-ts(x.lastAt));
   if(dmTab==='unread')a=a.filter(c=>unreadN(c)>0);else if(dmTab==='groups')a=a.filter(c=>peerOf(c).group);else if(dmTab==='friends')a=a.filter(isCt);else if(dmTab==='follow')a=a.filter(c=>!isCt(c));
   const row=c=>{const p=peerOf(c),u=unreadN(c)>0;
-    return `<div class="dm-row ${u?'unread':''}${openId===c.id?' act':''}" data-c="${escapeHtml(c.id)}">${avbox(p.name,p.logo,52,p.group?'':p.id)}<div class="tx"><b>${esc(p.group?p.name:((c.nicks&&c.nicks[p.id])||window.__gzLN(p.id,p.name)))}${tmpTag(c)}</b><span>${esc((c.lastFrom===me()?'You: ':'')+prev(c))} · ${ago(c.lastAt)}</span></div>${u?'<i class="dot"></i>':''}</div>`;};
+    return `<div class="dm-row ${u?'unread':''}${openId===c.id?' act':''}" data-c="${escapeHtml(c.id)}">${avbox(p.name,p.logo,52,p.group?'':p.id)}<div class="tx"><b data-tk="${p.group?'':esc(p.id)}">${esc(p.group?p.name:((c.nicks&&c.nicks[p.id])||window.__gzLN(p.id,p.name)))}${tmpTag(c)}</b><span>${esc((c.lastFrom===me()?'You: ':'')+prev(c))} · ${ago(c.lastAt)}</span></div>${u?'<i class="dot"></i>':''}</div>`;};
   let h=a.map(row).join('');
   if(dmTab==='friends'){
     const have=new Set(a.map(c=>peerOf(c).id));
     const fresh=(typeof contactPeople!=='undefined'&&contactPeople||[]).filter(p=>!have.has(p.id)&&!isBlockedUid(p.id));
-    if(fresh.length)h+='<div class="ig-sec">Contacts on Gupzy · tap to chat</div>'+fresh.map(p=>`<div class="dm-row" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,52,p.id)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b><span>In your contacts · no chat yet</span></div></div>`).join('');
+    if(fresh.length)h+='<div class="ig-sec">Contacts on Gupzy · tap to chat</div>'+fresh.map(p=>`<div class="dm-row" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,52,p.id)}<div class="tx"><b data-tk="${esc(p.id)}">${esc(window.__gzDN(p.id,p.name))}</b><span>In your contacts · no chat yet</span></div></div>`).join('');
     if(!h)h='<div class="ig-empty">No contact friends yet.<br>Tap the pencil → "Find friends from your contacts".</div>';
   }
   $('dmList').innerHTML=(dmTab==='all'&&window.gzAiRowHTML?window.gzAiRowHTML('ig'):'')+(h||'<div class="ig-empty">'+(dmTab==='follow'?'No chats with people you follow yet.':'No chats yet.<br>Tap the pencil above to start a new message.')+'</div>');
@@ -8055,7 +8054,7 @@ async function loadFollowing(){
   return followList;
 }
 function renderPeople(arr,title){
-  $('ncList').innerHTML=(title?`<div class="ig-sec">${title}</div>`:'')+(arr.length?arr.map(p=>`<div class="dm-row" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b></div></div>`).join(''):'<div class="ig-empty">No one found.</div>');
+  $('ncList').innerHTML=(title?`<div class="ig-sec">${title}</div>`:'')+(arr.length?arr.map(p=>`<div class="dm-row" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b data-tk="${esc(p.id)}">${esc(window.__gzDN(p.id,p.name))}</b></div></div>`).join(''):'<div class="ig-empty">No one found.</div>');
 }
 let contactPeople=null;
 async function loadContactPeople(){
@@ -8136,7 +8135,7 @@ $('ncBack').onclick=()=>$('igNc').classList.remove('show');
   function rows(people){
     if(!people.length) return '<div class="ig-empty">None of your contacts are on Gupzy yet.<br>Invite them!</div>';
     const ok = people.filter(p=>p.mutual), wait = people.filter(p=>!p.mutual);
-    const row = (p,can)=>`<div class="dm-row" ${can?`data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}"`:''}>${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b><span style="font-size:12px;opacity:.7">${can?'Tap to chat · call from the chat':'Waiting: they must also sync contacts and have your number'}</span></div></div>`;
+    const row = (p,can)=>`<div class="dm-row" ${can?`data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}"`:''}>${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b data-tk="${esc(p.id)}">${esc(window.__gzDN(p.id,p.name))}</b><span style="font-size:12px;opacity:.7">${can?'Tap to chat · call from the chat':'Waiting: they must also sync contacts and have your number'}</span></div></div>`;
     return (ok.length?`<div class="ig-sec">Contacts you can chat &amp; call (${ok.length})</div>`+ok.map(p=>row(p,true)).join(''):'')
          + (wait.length?`<div class="ig-sec">On Gupzy, not unlocked yet (${wait.length})</div>`+wait.map(p=>row(p,false)).join(''):'');
   }
@@ -8260,7 +8259,7 @@ function openChat0(p){
   if(!p.group && isBlockedUid(p.id)){toast('You blocked this user. Unblock to message.');return;}
   if(!currentChannel){toast('Create your channel first');return;}
   $('igChat').classList.remove('gz-ai');peer=p;openId=p.group?p.id:cidOf(me(),p.id);try{ if(!p.group&&!p.ai) blockedMe(p.id); }catch(e){}$('chatAud').style.display=$('chatVid').style.display='';
-  $('chatWho').innerHTML=avbox(p.name,p.logo,36,p.group?'':p.id)+`<div style="min-width:0"><b id="dmWho">${esc(p.group?p.name:window.__gzLN(p.id,p.name))}</b><small id="dmTyp"></small></div>`;
+  $('chatWho').innerHTML=avbox(p.name,p.logo,36,p.group?'':p.id)+`<div style="min-width:0"><b id="dmWho" data-tk="${p.group?'':esc(p.id||'')}">${esc(p.group?p.name:window.__gzLN(p.id,p.name))}</b><small id="dmTyp"></small></div>`;
   $('dmMsgs').innerHTML='';msgs=[];clr=0;$('igChat').classList.add('show');if($('igDm').classList.contains('show'))renderInbox();$('dmIn').value='';toggleSend();stopAudio();
   if(window.__tU)window.__tU();rTo=null;
   try{ if(window.__gz) window.__gz.watchPeer(p.group?null:p.id); }catch(e){}
@@ -8401,7 +8400,7 @@ function renderMsgs(){
     if(m.type==='sys'){h+=`<div class="dm-t">${esc(m.text)}</div>`;segs.push(h);return;}
     if(m.type==='game'&&m.game){h+=gmCard(m);segs.push(h);return;}
     const mine=m.from===me();
-    const q=((peer&&peer.group&&m.from!==me())?`<div class="dm-sn">${esc(m.fromName||'User')}</div>`:'')+(m.reply?`<div class="dm-q">${esc(m.reply.text)}</div>`:'');const rxs=m.reactions?Object.values(m.reactions):[];const rx=rxs.length?`<span class="dm-rx">${[...new Set(rxs)].join('')}${rxs.length>1?' '+rxs.length:''}</span>`:'';
+    const q=((peer&&peer.group&&m.from!==me())?`<div class="dm-sn" data-tk="${esc(m.from||'')}">${esc(m.fromName||'User')}</div>`:'')+(m.reply?`<div class="dm-q">${esc(m.reply.text)}</div>`:'');const rxs=m.reactions?Object.values(m.reactions):[];const rx=rxs.length?`<span class="dm-rx">${[...new Set(rxs)].join('')}${rxs.length>1?' '+rxs.length:''}</span>`:'';
     const eu=m.enc&&m.type!=='text'?encUrl(m):null;
     if(m.enc&&m.type!=='text'&&!eu)h+=`<div class="dm-m ${mine?'me':''}" data-m="${escapeHtml(m.id)}">${q}${encWait(m)}${rx}</div>`;
     else if(m.type==='video')h+=`<div class="dm-m img ${mine?'me':''}" data-m="${escapeHtml(m.id)}"><video src="${esc(eu||m.url)}" controls playsinline preload="metadata" style="display:block;width:100%;max-width:260px;border-radius:12px"></video>${m._pending&&mine&&navigator.onLine!==false?' <span style="opacity:.65;font-size:11px">🕓</span>':''}${rx}</div>`;
@@ -8527,7 +8526,7 @@ function renderGi(){
   let h='<div style="padding:16px 16px 0;display:flex;align-items:center;gap:14px">'+avbox((c.name||'Group'),c.logo||null,64,'')+(own?'<div style="display:flex;flex-direction:column;gap:6px"><button id="giPhoto" style="'+btn+'">'+(c.logo?'Change photo':'Add photo')+'</button>'+(c.logo?'<button id="giPhotoRm" style="'+btn+';color:#ed4956">Remove photo</button>':'')+'</div>':'')+'</div>';
   h+='<div style="padding:16px;display:flex;gap:8px;align-items:center">'+(own?`<input id="giName" value="${esc(c.name||'')}" maxlength="40" style="${inp}"><button id="giSave" style="border:0;background:#4a5cff;color:#fff;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer">Save</button>`:`<b style="font-size:16px">${esc(c.name||'Group')}</b>`)+'</div>';
   h+=`<div class="ig-sec">Members (${mem.length})</div>`;
-  h+=mem.map(u=>{const i=inf[u]||{};return `<div class="dm-row" style="cursor:default">${avbox(i.name||'User',i.logo||null,44,u)}<div class="tx"><b>${u===me()?'You':esc(window.__gzDN(u,i.name||'User'))}</b>${u===c.owner?'<span>Admin</span>':''}</div>${own&&u!==me()?`<button data-rm="${esc(u)}" style="border:0;background:none;color:#ed4956;font-weight:700;font-size:13px;cursor:pointer;padding:6px">Remove</button>`:''}</div>`;}).join('');
+  h+=mem.map(u=>{const i=inf[u]||{};return `<div class="dm-row" style="cursor:default">${avbox(i.name||'User',i.logo||null,44,u)}<div class="tx"><b data-tk="${esc(u)}">${u===me()?'You':esc(window.__gzDN(u,i.name||'User'))}</b>${u===c.owner?'<span>Admin</span>':''}</div>${own&&u!==me()?`<button data-rm="${esc(u)}" style="border:0;background:none;color:#ed4956;font-weight:700;font-size:13px;cursor:pointer;padding:6px">Remove</button>`:''}</div>`;}).join('');
   if(own)h+='<div class="dm-row" id="giAdd"><b style="color:#4a5cff;padding:6px 0">➕ Add members</b></div>';
   h+='<div class="dm-row" id="giLeave"><b style="color:#ed4956;padding:6px 0">🚪 Leave group</b></div>';
   if(!own)h+='<div class="ig-empty" style="padding:8px 16px;font-size:12px">Only the admin can rename the group or add/remove members.</div>';
@@ -8579,7 +8578,7 @@ let aSel={},aQt;
 function gaCount(){$('gaGo').textContent='Add ('+Object.keys(aSel).length+')';}
 function gaRender(arr,title){
   const have=new Set((chats[openId]||{}).members||[]);arr=arr.filter(p=>!have.has(p.id));
-  $('gaList').innerHTML=(title?`<div class="ig-sec">${title}</div>`:'')+(arr.length?arr.map(p=>`<div class="dm-row ${aSel[p.id]?'gsel':''}" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b>${esc(window.__gzDN(p.id,p.name))}</b></div></div>`).join(''):'<div class="ig-empty">No one found.</div>');
+  $('gaList').innerHTML=(title?`<div class="ig-sec">${title}</div>`:'')+(arr.length?arr.map(p=>`<div class="dm-row ${aSel[p.id]?'gsel':''}" data-p="${esc(p.id)}" data-n="${esc(p.name)}" data-l="${esc(p.logo||'')}">${avbox(p.name,p.logo,46,p.id)}<div class="tx"><b data-tk="${esc(p.id)}">${esc(window.__gzDN(p.id,p.name))}</b></div></div>`).join(''):'<div class="ig-empty">No one found.</div>');
 }
 async function openAddMembers(){
   aSel={};gaCount();$('gaQ').value='';$('igGa').classList.add('show');
@@ -9455,7 +9454,7 @@ async function search(q){
   ph=posts.filter(p=>((p.caption||p.text||'')+'').toLowerCase().includes(ql)).slice(0,30);
   if(q!==$('exQ').value.trim())return; /* user kept typing */
   let h='';
-  if(cs.length)h+=sec('Channels')+cs.map(c=>`<div class="ex-u" data-id="${escapeHtml(c.id)}" data-n="${esc(c.name)}" data-l="${esc(c.logoURL||'')}"><span class="ex-av" data-bduid="${esc(c.id)}">${c.logoURL?`<img src="${esc(c.logoURL)}" alt="">`:'<i></i>'}</span><b>${esc(c.name)}</b></div>`).join('');
+  if(cs.length)h+=sec('Channels')+cs.map(c=>`<div class="ex-u" data-id="${escapeHtml(c.id)}" data-n="${esc(c.name)}" data-l="${esc(c.logoURL||'')}"><span class="ex-av" data-bduid="${esc(c.id)}">${c.logoURL?`<img src="${esc(c.logoURL)}" alt="">`:'<i></i>'}</span><b data-tk="${esc(c.id)}">${esc(c.name)}</b></div>`).join('');
   if(vids.length)h+=sec('Videos')+vids.map(v=>`<div class="ex-v" data-vid="${esc(v.id)}" style="display:flex;gap:12px;padding:8px 14px;cursor:pointer;align-items:center">${v.thumbURL?`<img src="${esc(v.thumbURL)}" alt="" style="width:110px;height:62px;object-fit:cover;border-radius:8px;flex:none">`:'<div style="width:110px;height:62px;border-radius:8px;background:#333;flex:none"></div>'}<div style="min-width:0"><div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(v.title||'')}</div><div style="font-size:12px;opacity:.65">${esc(v.channelName||'')} · ${v.views||0} views</div></div></div>`).join('');
   if(ph.length)h+=sec('Posts')+grid(ph);
   b.innerHTML=h||'<div class="ex-h" style="color:inherit;opacity:.6">No results for "'+esc(q)+'".</div>';
@@ -13811,7 +13810,7 @@ window.gzAiRowHTML=function(kind){
     var ttlTxt='Off'; try{ ttlTxt=window.__gz2.label(); }catch(e){}
     var logo=(p.logo&&/^https:\/\//.test(p.logo))?p.logo:'';
     var h='<div class="ci-hero"><div class="ci-av"'+(p.group?'':' data-bduid="'+esc(p.id||'')+'"')+'>'+(logo?'<img src="'+esc(logo)+'" alt="">':esc((p.name||'U').trim().charAt(0).toUpperCase()))+'</div>'
-      +'<div class="ci-nm">'+esc(shownName())+'</div><div class="ci-sub">'+((C.nicks&&C.nicks[p.id])?esc(p.name||'')+' · ':'')+'🔒 End-to-end encrypted</div></div>'
+      +'<div class="ci-nm" data-tk="'+(p.group?'':esc(p.id||''))+'">'+esc(shownName())+'</div><div class="ci-sub">'+((C.nicks&&C.nicks[p.id])?esc(p.name||'')+' · ':'')+'🔒 End-to-end encrypted</div></div>'
       +'<div class="ci-quick"><button class="ci-q" data-a="profile"><i>👤</i>Profile</button><button class="ci-q" data-a="nick"><i>Aa</i>Nickname</button><button class="ci-q" data-a="search"><i>🔍</i>Search</button><button class="ci-q" data-a="mute"><i>'+(muted?'🔔':'🔕')+'</i>'+(muted?'Unmute':'Mute')+'</button></div>'
       +'<div class="ci-sec">Chat info</div>'
       +'<button class="ci-it" data-a="media"><i>🖼️</i><span>View media, files &amp; links</span></button>'
@@ -14654,7 +14653,7 @@ function render(){
   if(pct<100) h+='<div class="fl-banner" id="flBan"><span>Complete profile · '+pct+'%</span><span>›</span></div>';
   h+='<div class="fl-row"><div class="fl-av"><div class="avatar-big pf-avatar" style="'+esc(av.getAttribute('style')||'')+'">'+av.innerHTML+'</div></div>'
    +'<div class="fl-stats"><div><b>'+esc(posts)+'</b><span>Posts</span></div><div><b>'+esc(followers)+'</b><span>Followers</span></div><div><b>'+esc(following)+'</b><span>Following</span></div><div><b>'+esc(likes)+'</b><span>Likes</span></div></div></div>';
-  h+='<div class="fl-name">'+esc(name)+'</div><div class="fl-handle">'+esc(handle)+'</div>';
+  h+='<div class="fl-name" data-tk="'+esc((($('profileName')||{}).getAttribute&&$('profileName').getAttribute('data-tk'))||'')+'">'+esc(name)+'</div><div class="fl-handle">'+esc(handle)+'</div>';
   h+='<div class="fl-chips"><span class="fl-chip">'+level(flw)+'</span><span class="fl-chip c">🪙 '+esc(coins)+'</span></div>';
   if(bio) h+='<div class="fl-bio">'+esc(bio)+'</div>';
   h+='<div class="fl-info">';
@@ -14709,7 +14708,7 @@ function item(a,ic,lb,cls){ return '<div class="flm-i '+(cls||'')+'" data-m="'+a
 function openMenu(){
   var c=ch()||{}, av=$('profileAvatarBig');
   var h='<div class="flm-h"><h1>Menu</h1><div><button data-m="mail" aria-label="Messages">'+I.mail+'</button><button data-m="bell" aria-label="Notifications">'+I.bell+'</button></div></div>'
-  +'<div class="flm-me" data-m="profile"><div class="avatar-big pf-avatar" style="'+esc(av?av.getAttribute('style')||'':'')+'">'+(av?av.innerHTML:'')+'</div><div><b>'+esc(t('profileName'))+'</b><small>'+esc(t('pfFollowers'))+' followers · View your profile</small></div><span class="ch">›</span></div>'
+  +'<div class="flm-me" data-m="profile"><div class="avatar-big pf-avatar" style="'+esc(av?av.getAttribute('style')||'':'')+'">'+(av?av.innerHTML:'')+'</div><div><b data-tk="'+esc((($('profileName')||{}).getAttribute&&$('profileName').getAttribute('data-tk'))||'')+'">'+esc(t('profileName'))+'</b><small>'+esc(t('pfFollowers'))+' followers · View your profile</small></div><span class="ch">›</span></div>'
   +'<div class="flm-lbl">Referral link</div><button class="flm-copy" data-m="copy"><span>'+(refLink()?'Copy link':'Coming soon on Google Play')+'</span>'+I.copy+'</button>'
   +'<div class="flm-streak" data-m="streak"><span style="color:#f1aa0f">'+I.fire.replace('<svg','<svg width="28" height="28" style="stroke:currentColor;fill:none;stroke-width:2"')+'</span><div><b>'+(window.flCoins?window.flCoins.streakTitle():'Claim today’s streak')+'</b><small>'+(window.flCoins?window.flCoins.streakText():'Daily coins')+'</small></div><span class="ch">›</span></div>'
   +'<div class="flm-grid">'
@@ -14937,7 +14936,7 @@ async function loadRefs(){
     var h='';
     rows.slice(0,40).forEach(function(r,i){ var c=chs[i]; if(!c) c={name:'Gupzy user'};
       var d=r.createdAt&&r.createdAt.toDate?r.createdAt.toDate().toLocaleDateString():'';
-      h+='<div class="flp-r" data-q="ch" data-u="'+esc(r.newUid)+'" data-n="'+esc(c.name||'')+'" data-l="'+esc(c.logoURL||'')+'">'+av(c)+'<div class="nm">'+esc(c.name||'Gupzy user')+'<small>Joined '+esc(d)+'</small></div></div>'; });
+      h+='<div class="flp-r" data-q="ch" data-u="'+esc(r.newUid)+'" data-n="'+esc(c.name||'')+'" data-l="'+esc(c.logoURL||'')+'">'+av(c)+'<div class="nm"><span data-tk="'+esc(r.newUid)+'">'+esc(c.name||'Gupzy user')+'</span><small>Joined '+esc(d)+'</small></div></div>'; });
     box.innerHTML=h;
   }catch(e){ box.innerHTML='<div class="flp-card">Could not load referrals.</div>'; }
 }
@@ -14952,7 +14951,7 @@ async function loadBoard(){
     rows=rows.slice(0,50);
     var myIdx=-1, h='';
     rows.forEach(function(c,i){ var mine=u&&c.__id===u.uid; if(mine) myIdx=i;
-      h+='<div class="flp-r'+(mine?' me':'')+'" data-q="ch" data-u="'+esc(c.__id)+'" data-n="'+esc(c.name||'')+'" data-l="'+esc(c.logoURL||'')+'"><div class="rk">'+(i<3?['🥇','🥈','🥉'][i]:(i+1))+'</div>'+av(c)+'<div class="nm">'+esc(c.name||'—')+'<small>@'+esc(c.channelId||'')+'</small></div><div class="ct">'+fc(c[field])+'</div></div>'; });
+      h+='<div class="flp-r'+(mine?' me':'')+'" data-q="ch" data-u="'+esc(c.__id)+'" data-n="'+esc(c.name||'')+'" data-l="'+esc(c.logoURL||'')+'"><div class="rk">'+(i<3?['🥇','🥈','🥉'][i]:(i+1))+'</div>'+av(c)+'<div class="nm"><span data-tk="'+esc(c.__id)+'">'+esc(c.name||'—')+'</span><small>@'+esc(c.channelId||'')+'</small></div><div class="ct">'+fc(c[field])+'</div></div>'; });
     var top=$('flRankTxt'); if(top) top.textContent=myIdx>=0?('You are #'+(myIdx+1)):'Keep growing to enter the top 50';
     box.innerHTML=h||'<div class="flp-card">No one on the board yet.</div>';
   }catch(e){ box.innerHTML='<div class="flp-card">Could not load the leaderboard.</div>'; }
@@ -15147,7 +15146,7 @@ function close(){ pg.classList.remove('show'); cur=''; }
 function head(t){ return '<div class="flp-h"><button data-z="back">‹</button><h1>'+t+'</h1></div>'; }
 function goCh(u,n,l){ hideAll(); try{ openChannelScreen(u,n||'',l||''); }catch(e){} }
 function loading(){ return '<div class="flp-card">Loading…</div>'; }
-function chRow(c,id,sub){ return '<div class="flp-r" data-z="ch" data-u="'+esc(id)+'" data-n="'+esc(c.name||'')+'" data-l="'+esc(c.logoURL||'')+'">'+av(c)+'<div class="nm">'+esc(c.name||'Gupzy user')+'<small>'+esc(sub||('@'+(c.channelId||'')))+'</small></div></div>'; }
+function chRow(c,id,sub){ return '<div class="flp-r" data-z="ch" data-u="'+esc(id)+'" data-n="'+esc(c.name||'')+'" data-l="'+esc(c.logoURL||'')+'">'+av(c)+'<div class="nm"><span data-tk="'+esc(id)+'">'+esc(c.name||'Gupzy user')+'</span><small>'+esc(sub||('@'+(c.channelId||'')))+'</small></div></div>'; }
 
 /* ---- followers / following ---- */
 async function loadFollowers(){
@@ -15700,7 +15699,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       var d=dur(v.dur);
       return '<div class="lg-card" data-i="'+i+'"><div class="lg-th">'+(v.thumbURL?'<img loading="lazy" src="'+esc(v.thumbURL)+'" alt="">':'')+(d?'<span class="lg-d">'+d+'</span>':'')+'</div>'
        +'<div class="lg-in"><div class="lg-av">'+(v.channelLogo?'<img src="'+esc(v.channelLogo)+'" alt="">':esc((v.channelName||'?').slice(0,1).toUpperCase()))+'</div>'
-       +'<div><p class="lg-t">'+esc(v.title)+'</p><div class="lg-s"><span class="lg-ch">'+esc(v.channelName)+'</span><span class="lg-sep"> · </span><span class="lg-vw">'+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):'')+'</span></div></div></div></div>';
+       +'<div><p class="lg-t">'+esc(v.title)+'</p><div class="lg-s"><span class="lg-ch" data-tk="'+esc(v.channelId||'')+'">'+esc(v.channelName)+'</span><span class="lg-sep"> · </span><span class="lg-vw">'+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):'')+'</span></div></div></div></div>';
     }).join('')+(L.length>=4?'<div id="lgMore" style="height:60px"></div>':'');
     box._data=all; box._base=L;
     var m=$('lgMore'); if(m&&window.IntersectionObserver){ new IntersectionObserver(function(en,ob){ if(en[0].isIntersecting&&!busy){busy=true;ob.disconnect();rounds++;setTimeout(function(){render();busy=false},0)} },{rootMargin:'600px'}).observe(m); }
@@ -15981,5 +15980,33 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 })();
 </script>
 <script src="/gupcut-link.js"></script>
+<style id="gzTickCss">
+/* blue tick right after the name */
+gz-vt{display:inline-block;width:.95em;height:.95em;min-width:12px;min-height:12px;margin-left:4px;vertical-align:-.12em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%231d9bf0'/%3E%3Cpath d='M6.8 12.4l3.4 3.4 7-7' fill='none' stroke='white' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+</style>
+<script id="gzTick">
+/* any element with data-tk="<uid>" shows the blue tick after its text when that channel has one */
+(function(){
+var cache={}, q=false;
+function isBlue(u){
+  return Promise.resolve().then(function(){ return channelBadgeData(u); }).then(function(x){ return !!(x && (x.referredByAdmin || Number(x.blueUntil)>Date.now())); }).catch(function(){ return false; });
+}
+function paint(){
+  q=false;
+  document.querySelectorAll('[data-tk]').forEach(function(el){
+    var u=el.getAttribute('data-tk'), t=el.querySelector(':scope>gz-vt');
+    if(t){ if(t.getAttribute('u')===u) return; t.remove(); }
+    if(!u) return;
+    isBlue(u).then(function(b){
+      if(!b || el.getAttribute('data-tk')!==u || el.querySelector(':scope>gz-vt')) return;
+      var n=document.createElement('gz-vt'); n.setAttribute('u',u); n.setAttribute('title','Verified'); el.appendChild(n);
+    });
+  });
+}
+function queue(){ if(!q){ q=true; setTimeout(paint,150); } }
+try{ new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tk']}); }catch(e){}
+queue();
+})();
+</script>
 </body>
 </html>
