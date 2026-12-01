@@ -12,3 +12,9 @@ One-time setup (all free):
      B2_KEY_ID                 = the keyID
      B2_APP_KEY                = the applicationKey
 4. GitHub > Actions > "Convert videos" > Run workflow (to test right now).
+
+Cloudinary shorts (cld.mjs)
+Add two more repository secrets (Settings > Secrets and variables > Actions > New repository secret):
+  CLD_API_KEY      = Cloudinary API key
+  CLD_API_SECRET   = Cloudinary API secret
+Without them the Cloudinary step is skipped and the originals stay as they are.

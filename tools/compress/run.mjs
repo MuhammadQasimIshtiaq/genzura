@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { probe, moovFirst, decide, transcode } from './lib.mjs';
+import { mustMatch } from './check.mjs';
 
 const BUCKET = process.env.B2_BUCKET || 'gupzyvideos';
 const ENDPOINT = process.env.B2_ENDPOINT || 'https://s3.eu-central-003.backblazeb2.com';
@@ -67,6 +68,7 @@ for (const doc of todo) {
     await transcode(inP, outP, info, kind);
     const outSize = fs.statSync(outP).size;
     if (!outSize) throw new Error('empty output');
+    mustMatch(inP, outP);   /* never replace the original with a file whose picture is cut or stuck */
     const base = oldKey.replace(/\.[^./]+$/, '').replace(/-t$/, '');
     const newKey = base + '-t.mp4';
     await new Upload({ client: s3, queueSize: 3, partSize: 16 * 1048576, params: { Bucket: BUCKET, Key: 'v/' + newKey, Body: fs.createReadStream(outP), ContentType: 'video/mp4' } }).done();

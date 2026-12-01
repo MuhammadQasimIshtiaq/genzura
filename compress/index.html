@@ -13,14 +13,14 @@ button{background:#6c5ce7;border:0;font-weight:700;cursor:pointer}button.g{backg
 .t{font-weight:700;word-break:break-word}.ok{color:#2ecc71}.er{color:#ff6b6b}
 </style></head><body><div class="w">
 <h1>Gupzy Compress</h1>
-<div class="m">Keep this page open on your PC. Approved videos are downloaded, compressed, replaced and the original is deleted. About 1 minute of video takes about 1 minute.</div>
+<div class="m">Approved videos are now converted automatically on GitHub. You do not need to keep this page open. It only shows what is waiting and checks for broken videos.</div>
 <div id="login" class="c" style="display:none">
 <input id="em" type="email" placeholder="Admin email" autocomplete="username">
 <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
 <button id="go">Sign in</button><button class="g" id="gg">Sign in with Google</button><div id="lerr" class="er"></div></div>
 <div id="app" style="display:none">
 <div class="c"><span id="who" class="m"></span> <button class="g" id="out" style="width:auto;padding:6px 12px;float:right">Sign out</button>
-<div id="sum" class="t" style="margin-top:6px"></div><div class="m" style="margin-top:6px">At the same time: <input id="par" type="number" min="1" max="8" style="width:70px;display:inline-block;padding:6px"> (keep 1 on a phone, and keep this screen open)</div></div>
+<div id="sum" class="t" style="margin-top:6px"></div><div style="display:none"><input id="par" type="number"></div></div>
 <div class="c"><div class="t">Find broken videos</div><div class="m">Checks every compressed (.webm) video for a picture that stops while the sound goes on. It only reads: nothing is changed or deleted.</div>
 <button id="scan">Check all videos</button><div id="scanMsg" class="m"></div><div id="scanOut"></div><button id="scanCopy" class="g" style="display:none">Copy list</button></div>
 <div id="list"></div></div>
@@ -273,7 +273,7 @@ function pending(){ return Object.values(items).filter(d=>d.status!=='pending'&&
 function render(){
   const all=Object.values(items), ready=pending();
   const waitRev=all.filter(d=>d.status==='pending').length;
-  $('sum').textContent=ready.length+' to compress'+(waitRev?(' · '+waitRev+' still waiting for your review'):'');
+  $('sum').textContent=ready.length+' waiting for GitHub'+(waitRev?(' · '+waitRev+' still waiting for your review'):'');
   $('list').innerHTML=all.map(d=>{
     const s=state[d.id]||{}; let txt='Waiting', cls='';
     if(d.status==='pending') txt='Waiting for your approval';
@@ -401,7 +401,7 @@ function start(){
   if(unsub) unsub();
   unsub=db.collection('videos').where('reviewCopy','==',true).onSnapshot(sn=>{
     items={}; sn.forEach(x=>{ items[x.id]=Object.assign({id:x.id},x.data()); });
-    render(); pump();
+    render();   /* GitHub converts the videos now; this page no longer records them in the browser */
   },e=>{ $('sum').textContent='Could not read videos: '+e.message; });
 }
 $('par').value=maxPar; $('par').onchange=()=>{ setPar($('par').value); $('par').value=maxPar; };
