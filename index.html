@@ -15734,6 +15734,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 .lg-card{margin:0 0 18px;cursor:pointer}
 .lg-th{position:relative;aspect-ratio:16/9;background:var(--surface2,#1c1c24);overflow:hidden}
 .lg-th img{width:100%;height:100%;object-fit:cover;display:block}
+.lg-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;text-align:center;overflow:hidden;color:#fff;font-weight:800;font-size:18px;background:linear-gradient(135deg,#5b2be0,#1273de)}
 .lg-d{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-weight:700;border-radius:5px;padding:2px 6px}
 .lg-in{display:flex;gap:10px;padding:10px 12px 0}
 .lg-av{width:38px;height:38px;border-radius:50%;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;background:#556}
@@ -15761,7 +15762,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     for(var r=0;r<rounds;r++){ if(r>0&&L.length<4)break; if(seeds[r]==null)seeds[r]=Math.random(); all=all.concat(shuf(L,seeds[r])); }
     box.innerHTML=all.map(function(v,i){
       var d=dur(v.dur);
-      return '<div class="lg-card" data-i="'+i+'"><div class="lg-th">'+(v.thumbURL?'<img loading="lazy" src="'+esc(v.thumbURL)+'" alt="">':'')+(d?'<span class="lg-d">'+d+'</span>':'')+'</div>'
+      return '<div class="lg-card" data-i="'+i+'"><div class="lg-th">'+(v.thumbURL?'<img loading="lazy" src="'+esc(v.thumbURL)+'" alt="">':'<div class="lg-ph">'+esc(v.title)+'</div>')+(d?'<span class="lg-d">'+d+'</span>':'')+'</div>'
        +'<div class="lg-in"><div class="lg-av">'+(v.channelLogo?'<img src="'+esc(v.channelLogo)+'" alt="">':esc((v.channelName||'?').slice(0,1).toUpperCase()))+'</div>'
        +'<div><p class="lg-t">'+esc(v.title)+'</p><div class="lg-s"><span class="lg-ch" data-tk="'+esc(v.channelId||'')+'">'+esc(v.channelName)+'</span><span class="lg-sep"> · </span><span class="lg-vw">'+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):'')+'</span></div></div></div></div>';
     }).join('')+(L.length>=4?'<div id="lgMore" style="height:60px"></div>':'');
