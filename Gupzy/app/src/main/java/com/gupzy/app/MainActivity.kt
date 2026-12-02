@@ -47,6 +47,8 @@ import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
@@ -79,6 +81,13 @@ class MainActivity : AppCompatActivity() {
         get() = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     private val adUnitId: String
         get() = if (USE_TEST_ADS_IN_DEBUG && isDebugBuild) TEST_AD_UNIT_ID else AD_UNIT_ID
+    // ---- Pre-roll ad before every long video (full-screen interstitial; video ads get Google's own Skip button after ~5 s) ----
+    // REQUIRED for real ads: create an "Interstitial" ad unit in AdMob and paste its ID here (looks like ca-app-pub-7406732684304613/XXXXXXXXXX).
+    // While this is blank, release builds simply play the video with no pre-roll. Debug builds always use Google's test interstitial.
+    private val PREROLL_UNIT_ID = ""
+    private val TEST_PREROLL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
+    private val prerollUnitId: String
+        get() = if (USE_TEST_ADS_IN_DEBUG && isDebugBuild) TEST_PREROLL_UNIT_ID else PREROLL_UNIT_ID
     private val TAG = "ATAds" // Logcat filter: tag:ATAds
     // TEMPORARY while finding out why real ads do not fill: shows the AdMob error code once per app launch in release builds too.
     // Set to false once ads show properly.
@@ -991,6 +1000,7 @@ class MainActivity : AppCompatActivity() {
     private val bannerViews = HashMap<String, AdView>()      // in-feed banner (300x250) ads for the posts feed
     private val feedSlots = HashSet<String>()                  // ad slots that live in the posts feed (a vertical swipe over them scrolls that feed)
     private val loadingSlots = HashSet<String>()
+    private val longSlots = HashSet<String>()                  // slots that are a long-video-card style native ad (16:9) inside the video lists
 
     @SuppressLint("SetJavaScriptEnabled")
     // ---- Referral: the Play Store link carries  referrer=ref=<channelId>; read it once after install ----
@@ -1044,7 +1054,7 @@ class MainActivity : AppCompatActivity() {
         Thread {
             MobileAds.initialize(this) { status ->
                 Log.d(TAG, "MobileAds initialized: " + status.adapterStatusMap.mapValues { it.value.initializationState })
-                runOnUiThread { loadRewarded() }
+                runOnUiThread { loadRewarded(); loadPreroll() }
             }
         }.start()
         Log.d(TAG, "Using ad unit: $adUnitId (debugBuild=$isDebugBuild)")
@@ -1462,6 +1472,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** Native ad styled like a normal long-video card (16:9 media + info row) for the video lists (search results, related videos). */
+        @JavascriptInterface
+        fun registerLongSlot(id: String) {
+            runOnUiThread { longSlots.add(id); wantedSlots.add(id); loadNativeAdFor(id) }
+        }
+
+        /** true when a pre-roll (interstitial) is loaded and showPreroll will really show something */
+        @JavascriptInterface fun prerollReady(): Boolean = prerollAd != null
+
+        /** Shows the pre-roll before a long video. When it closes (skipped, finished, failed) the page gets window.__prerollDone(token). */
+        @JavascriptInterface fun showPreroll(token: String) { runOnUiThread { showPrerollNow(token) } }
+
         @JavascriptInterface
         fun registerAdSlot(id: String) {
             runOnUiThread { wantedSlots.add(id); loadNativeAdFor(id) }
@@ -1484,6 +1506,7 @@ class MainActivity : AppCompatActivity() {
                 nativeAds.remove(id)?.destroy()
                 bannerViews.remove(id)?.destroy()
                 feedSlots.remove(id)
+                longSlots.remove(id)
                 loadingSlots.remove(id)
                 wantedSlots.remove(id)
                 retryCount.remove(id)
@@ -1546,6 +1569,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---- Pre-roll (interstitial) before long videos ----
+    @Volatile private var prerollAd: InterstitialAd? = null
+    private var prerollLoading = false
+    private var prerollShowing = false
+
+    private fun loadPreroll() {
+        val unit = prerollUnitId
+        if (unit.isBlank() || prerollAd != null || prerollLoading) return
+        prerollLoading = true
+        InterstitialAd.load(this, unit, AdRequest.Builder().build(), object : InterstitialAdLoadCallback() {
+            override fun onAdLoaded(ad: InterstitialAd) { prerollLoading = false; prerollAd = ad; Log.d(TAG, "Preroll loaded") }
+            override fun onAdFailedToLoad(err: LoadAdError) {
+                prerollLoading = false; prerollAd = null
+                Log.e(TAG, "Preroll failed: code=${err.code} msg=${err.message}")
+                mainHandler.postDelayed({ loadPreroll() }, 30_000) // retry in 30 s
+            }
+        })
+    }
+
+    private fun showPrerollNow(token: String) {
+        val ad = prerollAd
+        if (ad == null || prerollShowing) { loadPreroll(); jsCall("window.__prerollDone && window.__prerollDone(${JSONObject.quote(token)})"); return }
+        prerollAd = null
+        prerollShowing = true
+        fun done() { prerollShowing = false; loadPreroll(); jsCall("window.__prerollDone && window.__prerollDone(${JSONObject.quote(token)})") }
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() { done() }
+            override fun onAdFailedToShowFullScreenContent(e: AdError) { Log.e(TAG, "Preroll show failed: ${e.message}"); done() }
+        }
+        ad.show(this)
+    }
+
     private fun loadBannerFor(slotId: String) {
         if (bannerViews.containsKey(slotId)) return
         val unit = bannerUnitId
@@ -1595,14 +1650,15 @@ class MainActivity : AppCompatActivity() {
                 Log.d(TAG, "Native ad loaded for $slotId")
                 jsCall("window.__adSlotLoaded && window.__adSlotLoaded('$slotId')")
                 nativeAds[slotId] = nativeAd
-                val adView = inflateAndBind(nativeAd)
+                val adView = inflateAndBind(nativeAd, longSlots.contains(slotId))
                 // wrapper lets a vertical swipe over the ad move the reel feed (the native ad view would otherwise eat the touch)
                 val wrapper = SwipeFrame(this)
                 wrapper.addView(adView, FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 wrapper.onSwipe = { dir ->
                     webView.evaluateJavascript(
-                        if (feedSlots.contains(slotId)) "window.__gzFeedSwipe && window.__gzFeedSwipe($dir)"
+                        if (longSlots.contains(slotId)) "window.__gzLongSwipe && window.__gzLongSwipe('$slotId', $dir)"
+                        else if (feedSlots.contains(slotId)) "window.__gzFeedSwipe && window.__gzFeedSwipe($dir)"
                         else if (dir > 0) "window.__reelNext && window.__reelNext()" else "window.__reelPrev && window.__reelPrev()", null)
                 }
                 // start invisible until the slot position is known
@@ -1632,7 +1688,7 @@ class MainActivity : AppCompatActivity() {
             })
             .withNativeAdOptions(
                 NativeAdOptions.Builder()
-                    .setMediaAspectRatio(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_PORTRAIT)
+                    .setMediaAspectRatio(if (longSlots.contains(slotId)) NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_LANDSCAPE else NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_PORTRAIT)
                     .setVideoOptions(VideoOptions.Builder().setStartMuted(true).build())
                     .build()
             )
@@ -1641,8 +1697,8 @@ class MainActivity : AppCompatActivity() {
         adLoader.loadAd(AdRequest.Builder().build())
     }
 
-    private fun inflateAndBind(nativeAd: NativeAd): NativeAdView {
-        val adView = LayoutInflater.from(this).inflate(R.layout.native_ad_layout, null) as NativeAdView
+    private fun inflateAndBind(nativeAd: NativeAd, card: Boolean = false): NativeAdView {
+        val adView = LayoutInflater.from(this).inflate(if (card) R.layout.native_ad_card_layout else R.layout.native_ad_layout, null) as NativeAdView
 
         val mediaView = adView.findViewById<com.google.android.gms.ads.nativead.MediaView>(R.id.ad_media)
         val headlineView = adView.findViewById<android.widget.TextView>(R.id.ad_headline)

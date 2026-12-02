@@ -4391,6 +4391,7 @@ async function performVideoSearch(rawQ){
     resultsEl.appendChild(card);
     applyChannelBadgeToAvatar(v.channelId, card.querySelector('.video-info .avatar'));
   });
+  try{ window.gzLongAds && resultsEl._ladCnt=0; resultsEl._ladN=0; window.gzLongAds.fill(resultsEl, resultsEl); }catch(e){}
   resultsEl._data = all;
   resultsEl.onclick = e=>{
     const card=e.target.closest('.video-card'); if(!card) return;
@@ -5266,8 +5267,12 @@ function openPlayer(item){
   av.classList.remove('has-badge');
   applyChannelBadgeToAvatar(item.channelId, av);
   playerVideo.src = optimizedVideoUrl(item.videoURL);
-  playerVideo.play().catch(()=>{});
+  playerVideo.pause();
   playerScreen.classList.add('show');
+  /* Android app: a skippable pre-roll ad plays first (like YouTube), then the video starts. No ad ready / website => starts at once. */
+  (window.gzPreroll || function(cb){ cb(); })(function(){
+    if(currentPlayerItem === item && playerScreen.classList.contains('show')) playerVideo.play().catch(()=>{});
+  });
   const joinBtn = document.getElementById('plJoinBtn');
   joinBtn.onclick = ()=> { if(!requireAuth()) return; toggleSubscribe(item.channelId, item.channelName, item.channelLogo, joinBtn); };
   registerView(item.id);
@@ -5308,6 +5313,7 @@ function renderRelatedVideos(item){
     c.appendChild(card);
     applyChannelBadgeToAvatar(v.channelId, card.querySelector('.video-info .avatar'));
   });
+  try{ window.gzLongAds && window.gzLongAds.fill(c, document.querySelector('#playerScreen .pl-info')); }catch(e){}
   c._data = others;
   c.onclick = e=>{ const card=e.target.closest('.video-card'); if(!card) return; openPlayer(c._data[+card.dataset.idx]); };
 }
@@ -14964,6 +14970,92 @@ window.gzAiRowHTML=function(kind){
     try{ (sc||window).scrollBy({top:dy,behavior:'smooth'}); }catch(e){ if(sc) sc.scrollTop+=dy; else window.scrollBy(0,dy); }
   };
   window.gzPostAds={on:on,html:html,mount:mount};
+})();
+</script>
+
+<!-- ===================== ADMOB LONG-VIDEO ADS (Android app only) =====================
+     1) Pre-roll: before every long video an interstitial (skippable video ad) is shown, then the video starts.
+     2) In the long-video lists (search results, related videos) a native ad that looks like a normal video card
+        is inserted after every 3rd video. Needs the AdMob bridge of the Android app (window.AndroidAdBridge). -->
+<script id="gzLongAdsJs">
+(function(){
+  var PREROLL_GAP_MS = 0;   /* minimum time between two pre-rolls. 0 = before EVERY long video. Example: 120000 = at most every 2 minutes */
+  var EVERY = 3, MAXADS = 12, seq = 0, last = 0, pending = {}, slots = {};
+  function on(){ try{ return !!window.AndroidAdBridge && ADS_ENABLED && !isAdFree(); }catch(e){ return false; } }
+
+  /* ---- 1) pre-roll ---- */
+  window.gzPreroll = function(cb){
+    var B = window.AndroidAdBridge, done = false;
+    function go(){ if(done) return; done = true; try{ cb(); }catch(e){} }
+    try{
+      if(!on() || !B.prerollReady || !B.showPreroll || !B.prerollReady() || (Date.now()-last) < PREROLL_GAP_MS) return go();
+      var t = 'pr' + (++seq);
+      pending[t] = go;
+      setTimeout(function(){ if(pending[t]){ delete pending[t]; go(); } }, 120000); /* safety: never leave the video stuck */
+      B.showPreroll(t);
+    }catch(e){ go(); }
+  };
+  window.__prerollDone = function(t){ var f = pending[t]; if(f){ delete pending[t]; last = Date.now(); f(); } };
+
+  /* ---- 2) video-card style native ads inside the long-video lists ---- */
+  function scroller(el){
+    while(el && el !== document.body){
+      var cs = getComputedStyle(el);
+      if(/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 4) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+  window.__gzLongSwipe = function(id, dir){
+    var el = slots[id], sc = el && scroller(el), dy = (dir > 0 ? 1 : -1) * Math.round(window.innerHeight * 0.6);
+    try{ (sc || window).scrollBy({top: dy, behavior: 'smooth'}); }catch(e){ if(sc) sc.scrollTop += dy; }
+  };
+  function start(card, host){
+    var B = window.AndroidAdBridge; if(!B || !B.registerLongSlot) return;
+    var hole = card.querySelector('.gz-lahole'), id = 'long_' + (++seq), reg = false, last = '';
+    slots[id] = card; try{ _adSlides[id] = card; }catch(e){}
+    function bounds(){
+      var top = 0, bottom = window.innerHeight;
+      if(host){ var hr = (typeof host === 'function') ? host() : host.getBoundingClientRect(); top = Math.max(top, Math.round(hr.top)); bottom = Math.min(bottom, Math.round(hr.bottom)); }
+      return {top: top, bottom: bottom};
+    }
+    function tick(){
+      if(!card.isConnected){ if(reg){ try{ B.unregisterAdSlot(id); }catch(e){} } delete slots[id]; return; }
+      if(!reg){ reg = true; try{ B.registerLongSlot(id); }catch(e){} }
+      var w = hole.clientWidth; if(w > 0) hole.style.height = Math.round(w * 9 / 16 + 64) + 'px'; /* 16:9 media + 64px info row, same as a video card */
+      var r = hole.getBoundingClientRect(), bd = bounds(), vh = window.innerHeight;
+      var vis = card.style.display !== 'none' && r.width > 0 && r.height > 0 && hole.offsetParent !== null && !overlayOpen() && r.bottom > bd.top + 2 && r.top < bd.bottom - 2;
+      var x = Math.round(r.left), y = Math.round(r.top), ww = Math.round(r.width), hh = Math.round(r.height);
+      var key = x+','+y+','+ww+','+hh+','+vis+','+bd.top+','+bd.bottom;
+      if(key !== last){ last = key; try{ B.updateAdRectClipped(id, x, y, ww, hh, vis, bd.top, bd.bottom); }catch(e){} }
+      if(r.top > vh * 2 || r.bottom < -vh) setTimeout(tick, 300); else requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  /* a comment / report / share sheet open on top of the list must hide the ad (the ad view floats above the page) */
+  function overlayOpen(){
+    return !!document.querySelector('.ig-ov.show,.sheet-backdrop.show,.gz-ov,.gz-page,#commentsScreen.show,#gzRptOv,#cvOv:not(.hidden),#sqOv:not(.hidden),.rm-ov:not(.hidden)');
+  }
+  /* fill(listEl, host): put an ad card after every EVERY-th video card of listEl. Safe to call again when more cards were added
+     (infinite lists): only cards not seen before are counted. host = the scrolling element (or a function returning its visible rect) the ad is clipped to. */
+  function fill(list, host){
+    if(!on() || !list) return;
+    var cards = list.querySelectorAll('.video-card:not([data-lad])'), cnt = list._ladCnt || 0, n = list._ladN || 0;
+    Array.prototype.forEach.call(cards, function(c){
+      c.setAttribute('data-lad', '1'); cnt++;
+      if(cnt % EVERY === 0 && n < MAXADS){
+        n++;
+        var ad = document.createElement('div');
+        ad.className = 'gz-longad';
+        ad.style.cssText = 'display:none;margin:0 0 14px;position:relative;';
+        ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:#0b0b0b;"></div>';
+        c.insertAdjacentElement('afterend', ad);
+        start(ad, host);
+      }
+    });
+    list._ladCnt = cnt; list._ladN = n;
+  }
+  window.gzLongAds = {fill: fill, on: on};
 })();
 </script>
 
