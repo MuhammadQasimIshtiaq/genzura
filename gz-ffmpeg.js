@@ -7,7 +7,9 @@
      window.gzFFmpegCompress(file, opts, onProgress)  -> Promise<Blob (video/mp4)>
        opts: { w, h, fps, videoBps, audioBps, timeout(ms), signal(AbortSignal) }
        onProgress(0..100)
-   At most 2 videos are compressed at the same time (phone memory); the rest wait in a queue. */
+   At most 2 videos are compressed at the same time (phone memory); the rest wait in a queue.
+   Inside the Android app (window.AndroidCompress exists) the video is compressed natively by the phone's hardware encoder
+   in a foreground service, so it keeps going when the app is in the background; FFmpeg.wasm is the fallback. */
 (function(){
   'use strict';
   var V_FF = '0.12.10', V_CORE = '0.12.6';
@@ -93,12 +95,50 @@
     }
   }
 
-  window.gzFFmpegSupported = supported;
-  window.gzFFmpegCompress = function(file, opts, onProgress){
+  /* ---- Android app: native hardware compression in a foreground service ---- */
+  var nat = {};
+  function nativeAvailable(){ try{ return !!(window.AndroidCompress && window.AndroidCompress.isSupported()); }catch(e){ return false; } }
+  window.gzNativeEvt = function(id, type, val){
+    var j = nat[id]; if(!j) return;
+    if(type === 'progress'){ try{ if(j.onProgress) j.onProgress(Math.round(Number(val) || 0)); }catch(e){} return; }
+    delete nat[id];
+    if(type === 'done'){
+      /* /__/ paths are not touched by the service worker; MainActivity serves the compressed file from the phone's storage */
+      fetch('/__/gz-native/' + id + '.mp4').then(function(r){ if(!r.ok) throw new Error('compressed file missing'); return r.blob(); })
+        .then(function(b){ try{ window.AndroidCompress.release(id); }catch(e){} busy(-1); j.res(new Blob([b], { type:'video/mp4' })); },
+              function(e){ try{ window.AndroidCompress.release(id); }catch(x){} busy(-1); j.rej(e); });
+    } else {
+      try{ window.AndroidCompress.release(id); }catch(e){}
+      busy(-1); j.rej(new Error(String(val || 'native compression failed')));
+    }
+  };
+  function nativeCompress(file, o, onProgress){
+    return new Promise(function(res, rej){
+      if(!o.w || !o.h) return rej(new Error('missing target size'));
+      var id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ok = false;
+      nat[id] = { onProgress: onProgress, res: res, rej: rej };
+      busy(1);
+      try{ ok = window.AndroidCompress.start(id, file.name || '', file.size, o.w, o.h, Math.round(o.videoBps || 1500000)); }catch(e){}
+      if(!ok){ delete nat[id]; busy(-1); rej(new Error('video was not picked through the app')); return; }
+      if(o.signal) o.signal.addEventListener('abort', function(){ try{ window.AndroidCompress.cancel(id); }catch(e){} });
+    });
+  }
+  function wasmCompress(file, opts, onProgress){
     return new Promise(function(res, rej){
       if(!supported()) return rej(new Error('FFmpeg.wasm is not supported in this browser'));
       queue.push({ file: file, opts: opts || {}, onProgress: onProgress, res: res, rej: rej });
       pump();
     });
+  }
+
+  window.gzFFmpegSupported = function(){ return nativeAvailable() || supported(); };
+  window.gzFFmpegCompress = function(file, opts, onProgress){
+    if(nativeAvailable()){
+      return nativeCompress(file, opts || {}, onProgress).catch(function(e){
+        console.warn('native compression not used, falling back to FFmpeg.wasm:', e && e.message);
+        return wasmCompress(file, opts, onProgress);
+      });
+    }
+    return wasmCompress(file, opts, onProgress);
   };
 })();
