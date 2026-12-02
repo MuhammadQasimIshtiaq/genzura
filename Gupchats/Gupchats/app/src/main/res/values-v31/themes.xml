@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.Gupchats" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">#07050F</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">#07050F</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/gc_splash_icon</item>
+    </style>
+</resources>

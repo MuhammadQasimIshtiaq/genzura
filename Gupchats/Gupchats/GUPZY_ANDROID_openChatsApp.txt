@@ -1,0 +1,21 @@
+Gupzy Android project: so that "Chats on Gupchats" opens the installed Gupchats app
+
+1) In the same Kotlin class where your existing JS bridge methods are (the one that has openStudioApp), add:
+
+    @JavascriptInterface
+    fun openChatsApp(): Boolean {
+        val i = packageManager.getLaunchIntentForPackage("com.gupzy.chats") ?: return false
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(i)
+        return true
+    }
+
+   (If your bridge class is not inside the Activity, call it through the Activity/Context you already use in openStudioApp.)
+
+2) In AndroidManifest.xml of Gupzy, directly inside <manifest> (outside <application>), add so Android 11+ can see the app:
+
+    <queries>
+        <package android:name="com.gupzy.chats" />
+    </queries>
+
+If Gupchats is not installed, openChatsApp() returns false and the web app shows the download / "coming soon" message.

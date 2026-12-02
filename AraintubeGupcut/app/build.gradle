@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.gupzy.gupcut'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.gupzy.gupcut'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // Put gupzy.jks in this "app" folder (or the project root) to sign the release build with it.
+    def ks = [file('gupzy.jks'), rootProject.file('gupzy.jks')].find { it.exists() }
+    signingConfigs {
+        if (ks != null) {
+            release {
+                storeFile ks
+                storePassword 'gupzy123'
+                keyAlias 'gupzy'
+                keyPassword 'gupzy123'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks != null ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
