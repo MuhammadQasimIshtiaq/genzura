@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.ArainTube" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowBackground">#07050F</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

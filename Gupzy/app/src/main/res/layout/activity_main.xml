@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FFFFFF">
+
+    <WebView
+        android:id="@+id/webView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Native AdMob ad views get added/positioned into this on top of the WebView at runtime -->
+    <FrameLayout
+        android:id="@+id/adOverlayContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="true" />
+
+    <!-- App-open splash: same logo + pop/glow animation as the website boot screen.
+         The website hides its own logo inside the app (html.in-apk) and calls AndroidAuth.bootDone() when it is ready. -->
+    <FrameLayout
+        android:id="@+id/splashOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#07050F"
+        android:clickable="true"
+        android:focusable="true">
+
+        <ImageView
+            android:id="@+id/splashLogo"
+            android:layout_width="170dp"
+            android:layout_height="170dp"
+            android:layout_gravity="center"
+            android:contentDescription="Gupzy"
+            android:scaleType="fitCenter"
+            android:src="@drawable/boot_logo" />
+    </FrameLayout>
+
+</FrameLayout>

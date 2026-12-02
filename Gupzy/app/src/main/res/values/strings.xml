@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Gupzy</string>
+    <!-- The URL of your deployed website (the same one you already host / deploy on Vercel etc.) -->
+    <string name="site_url">https://gupzy.com/</string>
+    <!-- Web OAuth client ID (client_type 3 in google-services.json) - used for native Google Sign-In -->
+    <string name="google_web_client_id" translatable="false">649325973427-tgnlnpkcbuidccecniv4r0qelrjioqtl.apps.googleusercontent.com</string>
+</resources>
