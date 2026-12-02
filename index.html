@@ -1063,6 +1063,7 @@ html #bootLoading::before,html #bootLoading::after,html.in-apk #bootLoading::bef
 html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:visible!important;animation:gzwPop .5s cubic-bezier(.2,.9,.3,1.1) .85s both!important;filter:drop-shadow(0 0 10px rgba(138,59,255,.5))}
 @media (prefers-reduced-motion:reduce){html #bootLoading .boot-logo{animation:none!important;opacity:1}}
 </style>
+<script src="/gz-ffmpeg.js?v=1" defer></script>
 </head>
 <body>
 <noscript><div id="gzNoJs" style="padding:24px;font-family:sans-serif;max-width:560px;margin:0 auto;line-height:1.6"><h1>Gupzy</h1><p>Gupzy is a video-sharing and social app: watch videos and reels, create your channel, share stories and photos, and chat with friends. Please turn on JavaScript to use Gupzy.</p><p><a href="/about.html">About Gupzy</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms</a> · <a href="/contact.html">Contact</a> · <a href="/how-it-works.html">How Gupzy works</a> · <a href="/creator-guide.html">Creator guide</a> · <a href="/community-guidelines.html">Community guidelines</a> · <a href="/safety.html">Safety</a></p></div></noscript>
@@ -1873,6 +1874,12 @@ let myFollowingCount = 0;
 let pfActiveTab = 'reels';
 let myReferrals = [];
 let pendingUploads = [];
+/* leaving the page while a video is compressing / uploading: the browser asks "Leave site? Changes you made may not be saved" */
+window.gzBusyN = 0;
+window.gzBusyBegin = ()=>{ window.gzBusyN++; };
+window.gzBusyEnd = ()=>{ window.gzBusyN = Math.max(0, window.gzBusyN - 1); };
+window.gzIsBusy = ()=> window.gzBusyN > 0 || pendingUploads.some(p=>!p.failed);
+window.addEventListener('beforeunload', e=>{ if(!window.gzIsBusy()) return; e.preventDefault(); e.returnValue = ''; return ''; });
 window.gzDismissUpload = id=>{ pendingUploads = pendingUploads.filter(p=>p.id!==id); renderPendingUploads(); };
 window.gzRetryUpload = id=>{ const p = pendingUploads.find(x=>x.id===id); if(!p||!p.job) return; pendingUploads = pendingUploads.filter(x=>x.id!==id); renderPendingUploads(); const j = p.job; j.failed = false; runBackgroundUpload(j); };
 function renderPendingUploads(){
@@ -4713,7 +4720,9 @@ async function smartCompressVideo(file, kind, onProgress){
   if(kind==='short' && file.size <= 20*1048576) return out;   /* small clip: upload the original - re-encoding on the phone made story videos choppy and slow */
   const must = (kind === 'upload' && file.size > MAX_VIDEO_UPLOAD_BYTES);   /* over the upload limit: compression is required */
   const supported = (typeof MediaRecorder !== 'undefined') && !!HTMLCanvasElement.prototype.captureStream;
-  if(!supported){ if(must) throw new Error('This browser cannot compress video'); return out; }
+  /* big videos (upload / long): FFmpeg.wasm in a Web Worker; stories / chat clips keep the lighter built-in compressor */
+  const useFF = (kind === 'upload' || kind === 'long') && typeof window.gzFFmpegCompress === 'function' && window.gzFFmpegSupported && window.gzFFmpegSupported();
+  if(!supported && !useFF){ if(must) throw new Error('This browser cannot compress video'); return out; }
   const info = await vcProbe(file);
   if(!info || !isFinite(info.duration) || info.duration <= 0 || !info.w || !info.h){ if(must) throw new Error('Could not read video for compression'); return out; }
   const t = vcTarget(info, prof);
@@ -4722,6 +4731,14 @@ async function smartCompressVideo(file, kind, onProgress){
     if(info.duration > prof.maxCompressSec) return out;                           /* too long to re-encode in real time */
     const curBps = file.size * 8 / info.duration;
     if(curBps <= t.bps * 1.15 && Math.max(info.w, info.h) <= t.maxLong * 1.1) return out;   /* already small */
+  }
+  if(useFF){
+    try{
+      const fb = await window.gzFFmpegCompress(file, { w:t.w, h:t.h, fps:prof.fps, videoBps:t.bps, audioBps:prof.audioBps, timeout: Math.round(info.duration * 4000 + 120000) }, onProgress);
+      if(fb && fb.size > 0 && (must || fb.size < file.size * 0.9)) return { file:fb, ext:'mp4', compressed:true };
+      if(!must) return out;                                                        /* not clearly smaller: keep the original */
+    }catch(e){ console.warn('FFmpeg.wasm compression failed, trying the built-in compressor:', e && e.message); }
+    if(!supported){ if(must) throw new Error('Video compression failed'); return out; }
   }
   try{
     const blob = await compressVideoFile(file, onProgress, { w:t.w, h:t.h, fps:prof.fps, videoBps:t.bps, audioBps:prof.audioBps });
@@ -4861,7 +4878,7 @@ async function runBackgroundUploadClassic(job){
       try{
         item.status = 'Uploading 0%'; renderPendingUploads();
         const pr = await smartCompressVideo(job.file, 'long', pct=>{ item.status = `Uploading ${Math.round(pct*0.4)}%`; renderPendingUploads(); });
-        up = pr.file; if(pr.compressed) upExt = 'webm';
+        up = pr.file; if(pr.compressed) upExt = pr.ext || 'webm';
       }catch(e){ console.warn('long compress skipped', e); }
       finally{ try{ if(wl) wl.release(); }catch(e){} }
       item.status = 'Uploading 40%'; renderPendingUploads();
@@ -4968,7 +4985,14 @@ async function runBackgroundUpload(job){
       for(const pt of parts){ const t = new TextDecoder('latin1').decode(new Uint8Array(await pt.arrayBuffer())); if(/hvc1|hev1|av01|vp09|dvh1|dvhe/.test(t)) return true; }
     }catch(e){} return false; })();
     const needAdmin = risky || job.file.size > (isLong ? 100 : 30) * 1048576;
-    const compP = Promise.resolve({ file:job.file, compressed:false, ext:origExt });
+    /* compress on the user's own device (FFmpeg.wasm in a Web Worker) while the original uploads; if it fails, the original (+ GitHub Compress) is used */
+    const compP = (async()=>{
+      try{
+        const pr = await smartCompressVideo(job.file, isLong ? 'long' : 'upload', pct=>{ if(reviewDone) setSt('Compressing ' + pct + '%'); });
+        if(pr && pr.compressed) return pr;
+      }catch(e){ console.warn('browser compression skipped', e); }
+      return { file:job.file, compressed:false, ext:origExt };
+    })();
     /* 1) the original goes up first = the copy the admin reviews */
     let reviewURL = '', thumbURL = null; const provider = isLong ? 'b2' : 'cloudinary';
     if(isLong){
@@ -5000,17 +5024,20 @@ async function runBackgroundUpload(job){
     setSt('Uploading 100%');
     /* 3a) compressed copy replaces the review copy */
     const finalFlow = (async()=>{
+      if(!job.cancelled) setSt('Compressing…');
       const pr = await compP;
       if(job.cancelled) return;
       if(!pr.compressed) return;   /* nothing to replace: the original IS the video */
       setSt('Uploading 60%');
       let finalURL = '';
-      if(isLong) finalURL = await uploadToB2(pr.file, pct=>setSt(`Uploading ${60+Math.round(pct*0.4)}%`), 'webm', null, job);
+      if(isLong) finalURL = await uploadToB2(pr.file, pct=>setSt(`Uploading ${60+Math.round(pct*0.4)}%`), pr.ext || 'webm', null, job);
       else{
         finalURL = await uploadToCloudinary(pr.file, 'video', null, `video_${uid}_${ts}c.${pr.ext}`);
         if(finalURL && finalURL.includes('/video/upload/') && !/\.(mp4|webm)(\?.*)?$/i.test(finalURL)) finalURL = finalURL.replace(/\.[a-z0-9]+(\?.*)?$/i, '.mp4');
       }
       if(job.cancelled){ gzDeleteStored(finalURL, provider); return; }
+      /* if GitHub Compress already replaced the original in the meantime, do not overwrite it */
+      try{ const cur = (await docRef.get()).data(); if(!cur || cur.videoURL !== reviewURL){ gzDeleteStored(finalURL, provider); return; } }catch(e){}
       const upd = { videoURL: finalURL, reviewCopy: false };
       if(!isLong && finalURL.includes('/video/upload/')) upd.thumbURL = finalURL.replace('/video/upload/', '/video/upload/so_1,f_jpg,q_auto,w_540/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
       await docRef.update(upd);
@@ -7609,7 +7636,7 @@ function startPostUp(f){
     let up=f.file,ext=((f.file.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'');
     if(!ext||ext.length>5)ext=f.type==='video'?'mp4':'jpg';
     if(f.type==='image'&&!/gif/i.test(f.file.type)){try{up=await shrink(f.file);ext='jpg';}catch(e){up=f.file;}}
-    if(f.type==='video'){const pr=await smartCompressVideo(f.file,'short',()=>{});up=pr.file;if(pr.compressed)ext='webm';}
+    if(f.type==='video'){const pr=await smartCompressVideo(f.file,'short',()=>{});up=pr.file;if(pr.compressed)ext=pr.ext||'webm';}
     const url=await uploadToCloudinary(up,f.type,null,`post_${currentUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`);
     return {url,type:f.type};
   })();
