@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity() {
     // ---- Pre-roll ad before every long video (full-screen interstitial; video ads get Google's own Skip button after ~5 s) ----
     // REQUIRED for real ads: create an "Interstitial" ad unit in AdMob and paste its ID here (looks like ca-app-pub-7406732684304613/XXXXXXXXXX).
     // While this is blank, release builds simply play the video with no pre-roll. Debug builds always use Google's test interstitial.
-    private val PREROLL_UNIT_ID = ""
+    private val PREROLL_UNIT_ID = "ca-app-pub-7406732684304613/2230346893"
     private val TEST_PREROLL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
     private val prerollUnitId: String
         get() = if (USE_TEST_ADS_IN_DEBUG && isDebugBuild) TEST_PREROLL_UNIT_ID else PREROLL_UNIT_ID
