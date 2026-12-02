@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.gupzy.admin'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.gupzy.admin"
+        minSdk 24
+        targetSdk 34
+        versionCode 6
+        versionName "1.5"
+    }
+
+    // Same signing key as the other Gupzy apps (SHA-1 already in Firebase). Only the package com.gupzy.admin has to be added (see README).
+    signingConfigs {
+        araintube {
+            storeFile file('araintube.jks')
+            storePassword 'araintube123'
+            keyAlias 'araintube'
+            keyPassword 'araintube123'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.araintube }
+        release {
+            signingConfig signingConfigs.araintube
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    kotlinOptions { jvmTarget = '1.8' }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    // Native Google Sign-In (all Google accounts of the phone) via Credential Manager
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.7.0'
+}

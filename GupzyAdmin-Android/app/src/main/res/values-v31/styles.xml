@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.GupzyAdmin" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">#07050F</item>
+        <item name="android:windowSplashScreenBackground">#07050F</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

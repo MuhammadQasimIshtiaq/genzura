@@ -1,0 +1,22 @@
+{
+  "name": "gupzy-admin-pc",
+  "productName": "Gupzy Admin",
+  "version": "1.5.0",
+  "description": "Private Gupzy admin panel for PC",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable nsis"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.gupzy.admin.pc",
+    "productName": "Gupzy Admin",
+    "files": ["main.js", "web/**/*", "cert/**/*"],
+    "win": { "target": ["nsis", "portable"], "icon": "icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false }
+  }
+}

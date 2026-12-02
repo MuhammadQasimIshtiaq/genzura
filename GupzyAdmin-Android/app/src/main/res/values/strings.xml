@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Gupzy Admin</string>
+    <!-- Web OAuth client ID (same as the other Gupzy apps) - for native Google Sign-In -->
+    <string name="google_web_client_id" translatable="false">649325973427-tgnlnpkcbuidccecniv4r0qelrjioqtl.apps.googleusercontent.com</string>
+</resources>
