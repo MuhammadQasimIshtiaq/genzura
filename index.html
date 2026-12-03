@@ -1737,6 +1737,13 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js" crossorigin="anonymous"></script>
 <script>
+/* The native ad view floats above the page and arrives about a frame late while scrolling: send where the slot will be next. */
+window.gzAdLead = function(el, top){
+  var d = el._adTop === undefined ? 0 : top - el._adTop;
+  el._adTop = top;
+  return Math.round(Math.abs(d) < 120 ? top + d : top); /* a big jump is a layout change, not a scroll */
+};
+
 /* ================================================================
    🔥 FIREBASE CONFIG — arain-tube-672a1 project (already filled in, real values)
    Firebase Console → Project Settings → Your apps → Web app
@@ -3199,7 +3206,7 @@ function renderAdMobSlide(){
     }
     const far = r.top > vh * 2.5 || r.bottom < -vh * 1.5;
     if(registered){
-      const x = Math.round(r.left), y = Math.round(r.top), w = Math.round(r.width), h = Math.round(r.height);
+      const x = Math.round(r.left), y = window.gzAdLead(hole, r.top), w = Math.round(r.width), h = Math.round(r.height);
       const ct = Math.round(cr.top), cb = Math.round(cr.bottom);
       const key = x+','+y+','+w+','+h+','+shown+','+ct+','+cb;
       if(key !== last){
@@ -14047,7 +14054,7 @@ window.gzAiRowHTML=function(kind){
     var B=window.AndroidAdBridge; if(!B) return;
     var kind=el.dataset.kind, hole=el.querySelector('.gz-adhole');
     if(kind==='banner' && !B.registerBannerSlot){ kind='native'; hole.className='gz-adhole native'; }
-    var id='post_'+kind+'_'+(++seq), reg=false, was=false, last='', pos='', movedAt=0;
+    var id='post_'+kind+'_'+(++seq), reg=false, was=false, last='';
     try{ _adSlides[id]=el; }catch(e){}
     function unreg(){ try{ B.unregisterAdSlot(id); }catch(e){} }
     function tick(){
@@ -14061,12 +14068,8 @@ window.gzAiRowHTML=function(kind){
         try{ if(kind==='banner') B.registerBannerSlot(id); else B.registerAdSlot(id); }catch(e){}
       }
       if(reg){
-        var x=Math.round(r.left), y=Math.round(r.top), w=Math.round(r.width), h=Math.round(r.height);
-        /* hide while the slot is moving (the native ad lags behind a scroll), show once it rests */
-        var p=x+','+y+','+w+','+h+','+bd.top+','+bd.bottom, now=Date.now();
-        if(p!==pos){ pos=p; movedAt=now; }
-        vis=vis && now-movedAt>=140;
-        var key=p+','+vis;
+        var x=Math.round(r.left), y=window.gzAdLead(hole, r.top), w=Math.round(r.width), h=Math.round(r.height);
+        var key=x+','+y+','+w+','+h+','+vis+','+bd.top+','+bd.bottom;
         if(key!==last){
           last=key;
           try{ if(B.updateAdRectClipped) B.updateAdRectClipped(id,x,y,w,h,vis,bd.top,bd.bottom); else B.updateAdRect(id,x,y,w,h,vis); }catch(e){}
@@ -14134,7 +14137,7 @@ window.gzAiRowHTML=function(kind){
   };
   function start(card, host){
     var B = window.AndroidAdBridge; if(!B || !B.registerLongSlot) return;
-    var hole = card.querySelector('.gz-lahole'), id = 'long_' + (++seq), reg = false, last = '', pos = '', movedAt = 0;
+    var hole = card.querySelector('.gz-lahole'), id = 'long_' + (++seq), reg = false, last = '';
     slots[id] = card; try{ _adSlides[id] = card; }catch(e){}
     function bounds(){
       var top = 0, bottom = window.innerHeight;
@@ -14147,12 +14150,8 @@ window.gzAiRowHTML=function(kind){
       var w = hole.clientWidth; if(w > 0) hole.style.height = Math.round(w * 9 / 16 + 64) + 'px'; /* 16:9 media + 64px info row, same as a video card */
       var r = hole.getBoundingClientRect(), bd = bounds(), vh = window.innerHeight;
       var vis = card.style.display !== 'none' && r.width > 0 && r.height > 0 && hole.offsetParent !== null && !overlayOpen(card) && r.bottom > bd.top + 2 && r.top < bd.bottom - 2;
-      var x = Math.round(r.left), y = Math.round(r.top), ww = Math.round(r.width), hh = Math.round(r.height);
-      /* the native ad floats above the page and lags behind a scroll: hide it while the slot moves, show it once it rests */
-      var p = x+','+y+','+ww+','+hh+','+bd.top+','+bd.bottom, now = Date.now();
-      if(p !== pos){ pos = p; movedAt = now; }
-      vis = vis && now - movedAt >= 140;
-      var key = p+','+vis;
+      var x = Math.round(r.left), y = window.gzAdLead(hole, r.top), ww = Math.round(r.width), hh = Math.round(r.height);
+      var key = x+','+y+','+ww+','+hh+','+vis+','+bd.top+','+bd.bottom;
       if(key !== last){ last = key; try{ B.updateAdRectClipped(id, x, y, ww, hh, vis, bd.top, bd.bottom); }catch(e){} }
       if(r.top > vh * 2 || r.bottom < -vh) setTimeout(tick, 300); else requestAnimationFrame(tick);
     }
@@ -14181,7 +14180,7 @@ window.gzAiRowHTML=function(kind){
         var ad = document.createElement('div');
         ad.className = 'gz-longad';
         ad.style.cssText = 'display:none;margin:0 0 14px;position:relative;';
-        ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:rgba(127,127,127,.12);display:flex;align-items:center;justify-content:center;color:#888;font-size:13px;">Sponsored</div>';
+        ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:rgba(127,127,127,.12);"></div>';
         c.insertAdjacentElement('afterend', ad);
         start(ad, host);
       }
@@ -14194,7 +14193,7 @@ window.gzAiRowHTML=function(kind){
     var ad = document.createElement('div');
     ad.className = 'gz-longad';
     ad.style.cssText = 'display:none;margin:0 0 14px;position:relative;';
-    ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:rgba(127,127,127,.12);display:flex;align-items:center;justify-content:center;color:#888;font-size:13px;">Sponsored</div>';
+    ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:rgba(127,127,127,.12);"></div>';
     list.insertBefore(ad, list.firstChild);
     start(ad, host);
   }
@@ -14695,7 +14694,7 @@ document.addEventListener('pointerdown',function(e){
       var vis=act && r.width>0 && r.height>0 && r.bottom>bd.top+2 && r.top<bd.bottom-2;
       if(!reg && act && r.width>0){ reg=true; try{ if(kind==='banner') B.registerBannerSlot(id); else B.registerAdSlot(id); }catch(e){} }
       if(reg){
-        var x=Math.round(r.left), y=Math.round(r.top), w=Math.round(r.width), h=Math.round(r.height), key=x+','+y+','+w+','+h+','+vis+','+bd.top+','+bd.bottom;
+        var x=Math.round(r.left), y=window.gzAdLead(hole, r.top), w=Math.round(r.width), h=Math.round(r.height), key=x+','+y+','+w+','+h+','+vis+','+bd.top+','+bd.bottom;
         if(key!==last){ last=key; try{ if(B.updateAdRectClipped) B.updateAdRectClipped(id,x,y,w,h,vis,bd.top,bd.bottom); else B.updateAdRect(id,x,y,w,h,vis); }catch(e){} }
       }
       if(act) requestAnimationFrame(tick); else setTimeout(tick,300);
