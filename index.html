@@ -14047,7 +14047,7 @@ window.gzAiRowHTML=function(kind){
     var B=window.AndroidAdBridge; if(!B) return;
     var kind=el.dataset.kind, hole=el.querySelector('.gz-adhole');
     if(kind==='banner' && !B.registerBannerSlot){ kind='native'; hole.className='gz-adhole native'; }
-    var id='post_'+kind+'_'+(++seq), reg=false, was=false, last='';
+    var id='post_'+kind+'_'+(++seq), reg=false, was=false, last='', pos='', movedAt=0;
     try{ _adSlides[id]=el; }catch(e){}
     function unreg(){ try{ B.unregisterAdSlot(id); }catch(e){} }
     function tick(){
@@ -14062,7 +14062,11 @@ window.gzAiRowHTML=function(kind){
       }
       if(reg){
         var x=Math.round(r.left), y=Math.round(r.top), w=Math.round(r.width), h=Math.round(r.height);
-        var key=x+','+y+','+w+','+h+','+vis+','+bd.top+','+bd.bottom;
+        /* hide while the slot is moving (the native ad lags behind a scroll), show once it rests */
+        var p=x+','+y+','+w+','+h+','+bd.top+','+bd.bottom, now=Date.now();
+        if(p!==pos){ pos=p; movedAt=now; }
+        vis=vis && now-movedAt>=140;
+        var key=p+','+vis;
         if(key!==last){
           last=key;
           try{ if(B.updateAdRectClipped) B.updateAdRectClipped(id,x,y,w,h,vis,bd.top,bd.bottom); else B.updateAdRect(id,x,y,w,h,vis); }catch(e){}
@@ -14130,7 +14134,7 @@ window.gzAiRowHTML=function(kind){
   };
   function start(card, host){
     var B = window.AndroidAdBridge; if(!B || !B.registerLongSlot) return;
-    var hole = card.querySelector('.gz-lahole'), id = 'long_' + (++seq), reg = false, last = '';
+    var hole = card.querySelector('.gz-lahole'), id = 'long_' + (++seq), reg = false, last = '', pos = '', movedAt = 0;
     slots[id] = card; try{ _adSlides[id] = card; }catch(e){}
     function bounds(){
       var top = 0, bottom = window.innerHeight;
@@ -14144,7 +14148,11 @@ window.gzAiRowHTML=function(kind){
       var r = hole.getBoundingClientRect(), bd = bounds(), vh = window.innerHeight;
       var vis = card.style.display !== 'none' && r.width > 0 && r.height > 0 && hole.offsetParent !== null && !overlayOpen(card) && r.bottom > bd.top + 2 && r.top < bd.bottom - 2;
       var x = Math.round(r.left), y = Math.round(r.top), ww = Math.round(r.width), hh = Math.round(r.height);
-      var key = x+','+y+','+ww+','+hh+','+vis+','+bd.top+','+bd.bottom;
+      /* the native ad floats above the page and lags behind a scroll: hide it while the slot moves, show it once it rests */
+      var p = x+','+y+','+ww+','+hh+','+bd.top+','+bd.bottom, now = Date.now();
+      if(p !== pos){ pos = p; movedAt = now; }
+      vis = vis && now - movedAt >= 140;
+      var key = p+','+vis;
       if(key !== last){ last = key; try{ B.updateAdRectClipped(id, x, y, ww, hh, vis, bd.top, bd.bottom); }catch(e){} }
       if(r.top > vh * 2 || r.bottom < -vh) setTimeout(tick, 300); else requestAnimationFrame(tick);
     }
@@ -14173,7 +14181,7 @@ window.gzAiRowHTML=function(kind){
         var ad = document.createElement('div');
         ad.className = 'gz-longad';
         ad.style.cssText = 'display:none;margin:0 0 14px;position:relative;';
-        ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:#0b0b0b;"></div>';
+        ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:rgba(127,127,127,.12);display:flex;align-items:center;justify-content:center;color:#888;font-size:13px;">Sponsored</div>';
         c.insertAdjacentElement('afterend', ad);
         start(ad, host);
       }
@@ -14186,7 +14194,7 @@ window.gzAiRowHTML=function(kind){
     var ad = document.createElement('div');
     ad.className = 'gz-longad';
     ad.style.cssText = 'display:none;margin:0 0 14px;position:relative;';
-    ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:#0b0b0b;"></div>';
+    ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:rgba(127,127,127,.12);display:flex;align-items:center;justify-content:center;color:#888;font-size:13px;">Sponsored</div>';
     list.insertBefore(ad, list.firstChild);
     start(ad, host);
   }
