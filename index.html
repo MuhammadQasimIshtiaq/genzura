@@ -1063,7 +1063,7 @@ html #bootLoading::before,html #bootLoading::after,html.in-apk #bootLoading::bef
 html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:visible!important;animation:gzwPop .5s cubic-bezier(.2,.9,.3,1.1) .85s both!important;filter:drop-shadow(0 0 10px rgba(138,59,255,.5))}
 @media (prefers-reduced-motion:reduce){html #bootLoading .boot-logo{animation:none!important;opacity:1}}
 </style>
-<script src="/gz-ffmpeg.js?v=2" defer></script>
+<script src="/gz-ffmpeg.js?v=1" defer></script>
 </head>
 <body>
 <noscript><div id="gzNoJs" style="padding:24px;font-family:sans-serif;max-width:560px;margin:0 auto;line-height:1.6"><h1>Gupzy</h1><p>Gupzy is a video-sharing and social app: watch videos and reels, create your channel, share stories and photos, and chat with friends. Please turn on JavaScript to use Gupzy.</p><p><a href="/about.html">About Gupzy</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms</a> · <a href="/contact.html">Contact</a> · <a href="/how-it-works.html">How Gupzy works</a> · <a href="/creator-guide.html">Creator guide</a> · <a href="/community-guidelines.html">Community guidelines</a> · <a href="/safety.html">Safety</a></p></div></noscript>
@@ -5130,7 +5130,7 @@ function plLoadSaved(item){
 function gzOpenAsReel(item){
   const idx = shortsData.findIndex(v=> v.id === item.id);
   if(idx === -1) return false;
-  try{ if(playerScreen.classList.contains('show')){ playerScreen.classList.remove('show'); playerVideo.pause(); playerVideo.src=''; if(window.__plFsExit) window.__plFsExit(); } }catch(e){}
+  try{ if(playerScreen.classList.contains('show')){ if(window.gzPrerollCancel) gzPrerollCancel(); playerScreen.classList.remove('show'); playerVideo.pause(); playerVideo.src=''; if(window.__plFsExit) window.__plFsExit(); } }catch(e){}
   ['channelScreen','searchScreen','commentsScreen'].forEach(id=>{ const el = document.getElementById(id); if(el) el.classList.remove('show'); });
   document.querySelectorAll('.nav-btn[data-view]').forEach(b=>b.classList.toggle('active', b.dataset.view==='shortsView'));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id==='shortsView'));
@@ -5230,7 +5230,12 @@ async function renderRelatedVideos(item){
   const shelfOf = arr=> arr.length ? `<div class="rl-shelf"><div class="rl-h"><span class="rl-hi"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#fff" d="M9 7v10l8-5z"/></svg></span>Shorts</div><div class="rl-row">${arr.map(v=>`<div class="rl-sc" data-sid="${escapeHtml(v.id)}">${v.thumbURL ? `<img src="${(typeof reelPoster==='function') ? reelPoster(v) : v.thumbURL}" loading="lazy" alt="">` : ''}<div class="rl-sg"><div class="rl-st">${escapeHtml(v.title)}</div><div class="rl-sv">${v.views||0} views</div></div></div>`).join('')}</div></div>` : '';
   if(!base.length && !shortsAll.length){ c.innerHTML = `<div class="empty-state">No other videos yet.</div>`; return; }
   c.innerHTML = '';
-  c._long = base.slice();
+  c._long = base.slice(); c._ladCnt = 0; c._ladN = 0;
+  const _plHost = function(){
+    const vw = document.querySelector('#playerScreen .pl-video-wrap'), ps = document.getElementById('playerScreen');
+    return { top: Math.max(ps ? ps.getBoundingClientRect().top : 0, vw ? vw.getBoundingClientRect().bottom : 0), bottom: window.innerHeight };
+  };
+  try{ window.gzLongAds && window.gzLongAds.one(c, _plHost); }catch(e){}   /* ad right under the video info / comments, like YouTube */
   /* one "round" = a freshly shuffled set of long videos with a Shorts row inside; when the viewer reaches the end, another round is added (never runs out) */
   const addRound = ()=>{
     const longs = mix(base).slice(0, 20);
@@ -5240,10 +5245,7 @@ async function renderRelatedVideos(item){
     wrap.innerHTML = longs.slice(0,2).map(longCard).join('') + shelfOf(shorts) + longs.slice(2).map(longCard).join('');
     while(wrap.firstChild) c.appendChild(wrap.firstChild);
     c.querySelectorAll('.video-card .avatar').forEach(a=>{ const m = c._long.find(x=>x.id === a.closest('.video-card').dataset.lid); if(m) applyChannelBadgeToAvatar(m.channelId, a); });
-    try{ window.gzLongAds && window.gzLongAds.fill(c, function(){
-      const vw = document.querySelector('#playerScreen .pl-video-wrap'), ps = document.getElementById('playerScreen');
-      return { top: Math.max(ps ? ps.getBoundingClientRect().top : 0, vw ? vw.getBoundingClientRect().bottom : 0), bottom: window.innerHeight };
-    }); }catch(e){}
+    try{ window.gzLongAds && window.gzLongAds.fill(c, _plHost); }catch(e){}
     if(base.length + shortsAll.length >= 3){
       const sen = document.createElement('div'); sen.className = 'rl-more'; sen.style.height = '60px'; c.appendChild(sen);
       if(window.IntersectionObserver){
@@ -5429,7 +5431,7 @@ document.getElementById('chDescOverlay').addEventListener('click', e=>{
   if(e.target.id==='chDescOverlay') document.getElementById('chDescOverlay').classList.add('hidden');
 });
 document.getElementById('playerCloseBtn').addEventListener('click', ()=>{
-  playerScreen.classList.remove('show'); playerVideo.pause(); playerVideo.src=''; if(window.__plFsExit) window.__plFsExit();
+  if(window.gzPrerollCancel) gzPrerollCancel(); playerScreen.classList.remove('show'); playerVideo.pause(); playerVideo.src=''; if(window.__plFsExit) window.__plFsExit();
   const visible = [...document.querySelectorAll('#shortsScroll .short-slide')].find(el=>{
     const r = el.getBoundingClientRect();
     return r.top < window.innerHeight*0.5 && r.bottom > window.innerHeight*0.5;
@@ -14087,7 +14089,7 @@ window.gzAiRowHTML=function(kind){
 </script>
 
 <!-- ===================== ADMOB LONG-VIDEO ADS (Android app only) =====================
-     1) Pre-roll: before every long video an interstitial (skippable video ad) is shown, then the video starts.
+     1) Pre-roll: before every long video a skippable ad plays INSIDE the player area (not full screen), then the video starts.
      2) In the long-video lists (search results, related videos) a native ad that looks like a normal video card
         is inserted after every 3rd video. Needs the AdMob bridge of the Android app (window.AndroidAdBridge). -->
 <script id="gzLongAdsJs">
@@ -14102,12 +14104,15 @@ window.gzAiRowHTML=function(kind){
     function go(){ if(done) return; done = true; try{ cb(); }catch(e){} }
     try{
       if(!on() || !B.prerollReady || !B.showPreroll || !B.prerollReady() || (Date.now()-last) < PREROLL_GAP_MS) return go();
+      var vw = document.querySelector('#playerScreen .pl-video-wrap'), r = vw && vw.getBoundingClientRect();
+      if(!r || r.width < 50 || r.height < 50) return go();
       var t = 'pr' + (++seq);
       pending[t] = go;
       setTimeout(function(){ if(pending[t]){ delete pending[t]; go(); } }, 120000); /* safety: never leave the video stuck */
-      B.showPreroll(t);
+      B.showPreroll(t, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)); /* the ad is drawn exactly over the video area */
     }catch(e){ go(); }
   };
+  window.gzPrerollCancel = function(){ try{ pending = {}; if(window.AndroidAdBridge && window.AndroidAdBridge.cancelPreroll) window.AndroidAdBridge.cancelPreroll(); }catch(e){} };
   window.__prerollDone = function(t){ var f = pending[t]; if(f){ delete pending[t]; last = Date.now(); f(); } };
 
   /* ---- 2) video-card style native ads inside the long-video lists ---- */
@@ -14137,7 +14142,7 @@ window.gzAiRowHTML=function(kind){
       if(!reg){ reg = true; try{ B.registerLongSlot(id); }catch(e){} }
       var w = hole.clientWidth; if(w > 0) hole.style.height = Math.round(w * 9 / 16 + 64) + 'px'; /* 16:9 media + 64px info row, same as a video card */
       var r = hole.getBoundingClientRect(), bd = bounds(), vh = window.innerHeight;
-      var vis = card.style.display !== 'none' && r.width > 0 && r.height > 0 && hole.offsetParent !== null && !overlayOpen() && r.bottom > bd.top + 2 && r.top < bd.bottom - 2;
+      var vis = card.style.display !== 'none' && r.width > 0 && r.height > 0 && hole.offsetParent !== null && !overlayOpen(card) && r.bottom > bd.top + 2 && r.top < bd.bottom - 2;
       var x = Math.round(r.left), y = Math.round(r.top), ww = Math.round(r.width), hh = Math.round(r.height);
       var key = x+','+y+','+ww+','+hh+','+vis+','+bd.top+','+bd.bottom;
       if(key !== last){ last = key; try{ B.updateAdRectClipped(id, x, y, ww, hh, vis, bd.top, bd.bottom); }catch(e){} }
@@ -14145,15 +14150,22 @@ window.gzAiRowHTML=function(kind){
     }
     requestAnimationFrame(tick);
   }
-  /* a comment / report / share sheet open on top of the list must hide the ad (the ad view floats above the page) */
-  function overlayOpen(){
-    return !!document.querySelector('.ig-ov.show,.sheet-backdrop.show,.gz-ov,.gz-page,#commentsScreen.show,#gzRptOv,#cvOv:not(.hidden),#sqOv:not(.hidden),.rm-ov:not(.hidden)');
+  /* a sheet / another screen open on top of the list must hide the ad (the ad view floats above the whole page) */
+  var SCREENS = ['playerScreen','searchScreen','channelScreen','commentsScreen','uploadScreen'];
+  function overlayOpen(card){
+    if(document.querySelector('.ig-ov.show,.sheet-backdrop.show,.gz-ov,.gz-page,#gzRptOv,#cvOv:not(.hidden),#sqOv:not(.hidden),.rm-ov:not(.hidden)')) return true;
+    var own = card && card.closest ? card.closest('#playerScreen,#searchScreen,#channelScreen') : null;
+    for(var i = 0; i < SCREENS.length; i++){
+      var s = document.getElementById(SCREENS[i]);
+      if(s && s.classList.contains('show') && (!own || own.id !== SCREENS[i])) return true;
+    }
+    return false;
   }
   /* fill(listEl, host): put an ad card after every EVERY-th video card of listEl. Safe to call again when more cards were added
      (infinite lists): only cards not seen before are counted. host = the scrolling element (or a function returning its visible rect) the ad is clipped to. */
-  function fill(list, host){
+  function fill(list, host, sel){
     if(!on() || !list) return;
-    var cards = list.querySelectorAll('.video-card:not([data-lad])'), cnt = list._ladCnt || 0, n = list._ladN || 0;
+    var cards = list.querySelectorAll((sel || '.video-card') + ':not([data-lad])'), cnt = list._ladCnt || 0, n = list._ladN || 0;
     Array.prototype.forEach.call(cards, function(c){
       c.setAttribute('data-lad', '1'); cnt++;
       if(cnt % EVERY === 0 && n < MAXADS){
@@ -14168,7 +14180,17 @@ window.gzAiRowHTML=function(kind){
     });
     list._ladCnt = cnt; list._ladN = n;
   }
-  window.gzLongAds = {fill: fill, on: on};
+  /* one(list, host): a single ad card at the very top of the list (used under the video / comments, like YouTube) */
+  function one(list, host){
+    if(!on() || !list) return;
+    var ad = document.createElement('div');
+    ad.className = 'gz-longad';
+    ad.style.cssText = 'display:none;margin:0 0 14px;position:relative;';
+    ad.innerHTML = '<div class="gz-lahole" style="width:100%;background:#0b0b0b;"></div>';
+    list.insertBefore(ad, list.firstChild);
+    start(ad, host);
+  }
+  window.gzLongAds = {fill: fill, one: one, on: on};
 })();
 </script>
 
@@ -15889,6 +15911,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
        +'<div><p class="lg-t">'+esc(v.title)+'</p><div class="lg-s"><span class="lg-ch" data-tk="'+esc(v.channelId||'')+'">'+esc(v.channelName)+'</span><span class="lg-sep"> · </span><span class="lg-vw">'+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):'')+'</span></div></div></div></div>';
     }).join('')+(L.length>=4?'<div id="lgMore" style="height:60px"></div>':'');
     box._data=all; box._base=L;
+    try{ box._ladCnt=0; box._ladN=0; window.gzLongAds && window.gzLongAds.fill(box, function(){ var h=document.querySelector('#app > header'), n=document.querySelector('nav'); return {top:h?Math.round(h.getBoundingClientRect().bottom):0, bottom:n?Math.round(n.getBoundingClientRect().top):window.innerHeight}; }, '.lg-card'); }catch(e){}
     var m=$('lgMore'); if(m&&window.IntersectionObserver){ new IntersectionObserver(function(en,ob){ if(en[0].isIntersecting&&!busy){busy=true;ob.disconnect();rounds++;setTimeout(function(){render();busy=false},0)} },{rootMargin:'600px'}).observe(m); }
   }
   function start(){
