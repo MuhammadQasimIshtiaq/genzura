@@ -37,14 +37,15 @@ export function moovFirst(path) {
   } finally { fs.closeSync(fd); }
 }
 
-// the video bit rate we aim for: about 150 MB for a long video, never silly low or high
+// the video bit rate we aim for: about 100 MB for a long video (MAX COMPRESSION), never silly low or high
 export function targetBps(info, kind) {
-  if (kind === 'short') return 1500000;
-  const aim = info.dur > 0 ? (150 * 1048576 * 8) / info.dur : 2000000;
-  return Math.round(Math.min(2200000, Math.max(700000, aim)));
+  if (kind === 'short') return 900000;
+  const aim = info.dur > 0 ? (100 * 1048576 * 8) / info.dur : 1500000;
+  return Math.round(Math.min(1500000, Math.max(450000, aim)));
 }
 
-// does this file need converting so that every phone can play it (and so that it is smaller)?
+// MAX COMPRESSION: every video is converted again. The caller keeps the new file only when it is smaller than the original
+// (or when the original could not be played everywhere) and otherwise stores the reason in the video document.
 export function decide(info, kind, moovAtStart) {
   const why = [];
   if (!info.vcodec) return { needs: false, why: ['no video stream'] };
@@ -53,17 +54,18 @@ export function decide(info, kind, moovAtStart) {
   if (info.acodec && info.acodec !== 'aac') why.push('audio ' + info.acodec);
   if (!moovAtStart) why.push('index at the end');
   if (Math.max(info.w, info.h) > 1290) why.push('bigger than 720p');
-  if (info.bps > targetBps(info, kind) * 1.4 + 128000) why.push('bit rate too high');
-  return { needs: why.length > 0, why };
+  if (info.bps > targetBps(info, kind)) why.push('bit rate too high');
+  if (!why.length) why.push('max compression');
+  return { needs: true, why, mustConvert: why.some(w => w !== 'max compression' && w !== 'bit rate too high' && w !== 'bigger than 720p') };
 }
 
 export function transcode(inPath, outPath, info, kind, log = console.log) {
   const vb = targetBps(info, kind);
   const scale = "scale=w='if(gt(iw,ih),min(1280,iw),min(720,iw))':h=-2";
   const args = ['-hide_banner', '-nostdin', '-y', '-i', inPath, '-map', '0:v:0', '-map', '0:a:0?',
-    '-vf', scale, '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-pix_fmt', 'yuv420p',
-    '-crf', '26', '-maxrate', String(vb), '-bufsize', String(vb * 2),
-    '-c:a', 'aac', '-b:a', '96k', '-ac', '2', '-movflags', '+faststart', '-progress', 'pipe:1', '-loglevel', 'error', outPath];
+    '-vf', scale, '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-pix_fmt', 'yuv420p',
+    '-crf', '29', '-maxrate', String(vb), '-bufsize', String(vb * 2),
+    '-c:a', 'aac', '-b:a', '64k', '-ac', '2', '-movflags', '+faststart', '-progress', 'pipe:1', '-loglevel', 'error', outPath];
   return new Promise((resolve, reject) => {
     const p = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'inherit'] });
     let last = 0, buf = '';

@@ -5,7 +5,7 @@
    Public API:
      window.gzFFmpegSupported()                       -> true/false
      window.gzFFmpegCompress(file, opts, onProgress)  -> Promise<Blob (video/mp4)>
-       opts: { w, h, fps, videoBps, audioBps, timeout(ms), signal(AbortSignal) }
+       opts: { w, h, fps, videoBps, audioBps, dur(sec), timeout(ms), signal(AbortSignal) }
        onProgress(0..100)
    At most 2 videos are compressed at the same time (phone memory); the rest wait in a queue. */
 (function(){
@@ -46,13 +46,15 @@
   }
 
   function buildArgs(name, o){
-    var vk = Math.max(150, Math.round((o.videoBps || 1500000) / 1000));
-    var ak = Math.max(48, Math.round((o.audioBps || 96000) / 1000));
+    var vk = Math.max(150, Math.round((o.videoBps || 1000000) / 1000));
+    var ak = Math.max(32, Math.round((o.audioBps || 48000) / 1000));
     var vf = 'scale=' + o.w + ':' + o.h + ':flags=bicubic';
     if(o.fps) vf += ',fps=' + o.fps;
+    /* MAX COMPRESSION: higher CRF + capped bit rate; a slower preset (smaller file) for clips up to 5 min, ultrafast for longer ones */
+    var preset = (o.dur && o.dur > 300) ? 'ultrafast' : 'veryfast';
     return ['-i', '/in/' + name, '-map', '0:v:0', '-map', '0:a:0?', '-vf', vf,
-      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30', '-maxrate', vk + 'k', '-bufsize', (vk * 2) + 'k',
-      '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-c:a', 'aac', '-b:a', ak + 'k', '-ac', '2',
+      '-c:v', 'libx264', '-preset', preset, '-crf', '33', '-maxrate', vk + 'k', '-bufsize', (vk * 2) + 'k',
+      '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-c:a', 'aac', '-b:a', ak + 'k', '-ac', (ak <= 48 ? '1' : '2'), '-ar', '32000',
       '-movflags', '+faststart', '-y', 'out.mp4'];
   }
 

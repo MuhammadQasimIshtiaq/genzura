@@ -53,17 +53,17 @@ for (const doc of todo) {
     if (!r.ok) throw new Error('could not download the original (' + r.status + ')');
     await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(inP));
     const info = probe(inP), d = decide(info, kind, true);
-    const mustConvert = !!v.forceTranscode || (info.vcodec && info.vcodec !== 'h264') || (info.pix && info.pix !== 'yuv420p');
-    const keep = async why => { await doc.ref.update({ reviewCopy: false, transcodeLock: FV.delete(), forceTranscode: FV.delete() }); console.log('  kept: ' + why); kept++; };
-    if (!info.vcodec || (!d.needs && !mustConvert)) { await keep('already fine'); continue; }
+    const mustConvert = !!v.forceTranscode || !!d.mustConvert;
+    const keep = async why => { await doc.ref.update({ reviewCopy: false, transcodeLock: FV.delete(), forceTranscode: FV.delete(), compressNote: 'Not compressed: ' + why }); console.log('  kept: ' + why); kept++; };
+    if (!info.vcodec || (!d.needs && !mustConvert)) { await keep(info.vcodec ? d.why.join(', ') : 'no video stream'); continue; }
     await transcode(inP, outP, info, kind);
     mustMatch(inP, outP);
     const outSize = fs.statSync(outP).size;
-    if (!mustConvert && outSize >= info.size) { await keep('the new file is not smaller'); continue; }
+    if (!mustConvert && outSize >= info.size) { await keep('already well compressed (new copy ' + (outSize / 1048576).toFixed(1) + ' MB is not smaller than the original ' + (info.size / 1048576).toFixed(1) + ' MB)'); continue; }
     newId = `video_${v.channelId}_${Date.now()}c`;
     const up = await api('upload', { public_id: newId }, outP);
     newId = up.public_id;
-    const patch = { videoURL: up.secure_url, reviewCopy: false, transcodeLock: FV.delete(), forceTranscode: FV.delete() };
+    const patch = { videoURL: up.secure_url, reviewCopy: false, compressNote: 'Compressed ' + (info.size / 1048576).toFixed(1) + ' MB -> ' + (outSize / 1048576).toFixed(1) + ' MB', transcodeLock: FV.delete(), forceTranscode: FV.delete() };
     /* a thumbnail made from the old file must move to the new one; a picture the person chose stays */
     if (!v.thumbURL || v.thumbURL.includes(oldId)) patch.thumbURL = up.secure_url.replace('/video/upload/', '/video/upload/so_1,f_jpg,q_auto,w_540/').replace(/\.[a-z0-9]+$/i, '.jpg');
     await db.runTransaction(async tx => {

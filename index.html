@@ -1065,7 +1065,7 @@ html #bootLoading::before,html #bootLoading::after,html.in-apk #bootLoading::bef
 html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:visible!important;animation:gzwPop .5s cubic-bezier(.2,.9,.3,1.1) .85s both!important;filter:drop-shadow(0 0 10px rgba(138,59,255,.5))}
 @media (prefers-reduced-motion:reduce){html #bootLoading .boot-logo{animation:none!important;opacity:1}}
 </style>
-<script src="/gz-ffmpeg.js?v=1" defer></script>
+<script src="/gz-ffmpeg.js?v=2" defer></script>
 </head>
 <body>
 <noscript><div id="gzNoJs" style="padding:24px;font-family:sans-serif;max-width:560px;margin:0 auto;line-height:1.6"><h1>Gupzy</h1><p>Gupzy is a video-sharing and social app: watch videos and reels, create your channel, share stories and photos, and chat with friends. Please turn on JavaScript to use Gupzy.</p><p><a href="/about.html">About Gupzy</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms</a> · <a href="/contact.html">Contact</a> · <a href="/how-it-works.html">How Gupzy works</a> · <a href="/creator-guide.html">Creator guide</a> · <a href="/community-guidelines.html">Community guidelines</a> · <a href="/safety.html">Safety</a></p></div></noscript>
@@ -4701,21 +4701,22 @@ function compressVideoFile(file, onProgress, opts){
    SMART VIDEO COMPRESSION — saves Cloudinary storage (GB)
    Used for: normal uploads, reels, stories, posts and CHAT videos.
    - shrinks resolution (never above what the player shows anyway) and re-encodes at a low bitrate (VP9 webm)
-   - skips videos that are already small (re-encoding would only waste time/quality)
-   - keeps the ORIGINAL if compressing did not make it clearly smaller, or if compression is not possible
+   - MAX COMPRESSION: every video is re-encoded, nothing is skipped for being small
+   - keeps the ORIGINAL only if the new copy is not smaller, and then says WHY (toast + result.reason)
    (real-time re-encode in the browser: 1 min of video ~ 1 min of compressing)
 ================================================================ */
 /* VC-BEGIN */
 function vcProfiles(){
+  /* MAX COMPRESSION: every video is re-encoded (no "already small" skip); the result is used whenever it is even a little smaller */
   return {
     /* normal videos / reels */
-    upload:{ longPortrait:1280, longLandscape:960, fps:24, bpp:0.055, minBps:400000, maxBps:1600000, audioBps:64000, maxCompressSec:1200 },
+    upload:{ longPortrait:1280, longLandscape:960, fps:24, bpp:0.040, minBps:300000, maxBps:1100000, audioBps:48000, maxCompressSec:7200 },
     /* stories + posts (short clips) */
-    short: { longPortrait:1280, longLandscape:960, fps:24, bpp:0.050, minBps:350000, maxBps:1200000, audioBps:48000, maxCompressSec:180 },
-    /* long videos: 720p-class, aims at roughly 150 MB per 10 minutes at most, slow (real time) so only up to 2 hours */
-    long:  { longPortrait:1280, longLandscape:1280, fps:24, bpp:0.06, minBps:350000, maxBps:1500000, audioBps:64000, maxCompressSec:1800 },
+    short: { longPortrait:1280, longLandscape:960, fps:24, bpp:0.036, minBps:280000, maxBps:900000,  audioBps:40000, maxCompressSec:1800 },
+    /* long videos: aims at roughly 100 MB per video at most */
+    long:  { longPortrait:1280, longLandscape:1280, fps:24, bpp:0.045, minBps:300000, maxBps:1100000, audioBps:48000, maxCompressSec:14400 },
     /* chat videos: smallest */
-    chat:  { longPortrait:960,  longLandscape:720, fps:24, bpp:0.050, minBps:250000, maxBps:900000,  audioBps:40000, maxCompressSec:600 }
+    chat:  { longPortrait:960,  longLandscape:720, fps:24, bpp:0.036, minBps:200000, maxBps:700000,  audioBps:32000, maxCompressSec:1800 }
   };
 }
 function vcTarget(info, prof){
@@ -4726,40 +4727,47 @@ function vcTarget(info, prof){
   const bps = Math.round(Math.min(prof.maxBps, Math.max(prof.minBps, w * h * prof.fps * prof.bpp)));
   return { w, h, bps, maxLong };
 }
+function vcMB(n){ return (n / 1048576).toFixed(1) + ' MB'; }
+/* shows WHY a video was not compressed (toast + console + result.reason) */
+function vcExplain(out, reason){
+  out.reason = reason;
+  try{ console.info('[video compression] NOT compressed:', reason); }catch(e){}
+  try{ toast('Video not compressed: ' + reason); }catch(e){}
+  return out;
+}
 async function smartCompressVideo(file, kind, onProgress){
   const prof = vcProfiles()[kind] || vcProfiles().upload;
-  const out = { file, ext:'mp4', compressed:false };
-  if(kind==='short' && file.size <= 20*1048576) return out;   /* small clip: upload the original - re-encoding on the phone made story videos choppy and slow */
+  const out = { file, ext:'mp4', compressed:false, reason:'' };
   const must = (kind === 'upload' && file.size > MAX_VIDEO_UPLOAD_BYTES);   /* over the upload limit: compression is required */
   const supported = (typeof MediaRecorder !== 'undefined') && !!HTMLCanvasElement.prototype.captureStream;
-  /* big videos (upload / long): FFmpeg.wasm in a Web Worker; stories / chat clips keep the lighter built-in compressor */
-  const useFF = (kind === 'upload' || kind === 'long') && typeof window.gzFFmpegCompress === 'function' && window.gzFFmpegSupported && window.gzFFmpegSupported();
-  if(!supported && !useFF){ if(must) throw new Error('This browser cannot compress video'); return out; }
+  /* FFmpeg.wasm (Web Worker) for every kind of video; the built-in recorder is only the fallback */
+  const useFF = typeof window.gzFFmpegCompress === 'function' && window.gzFFmpegSupported && window.gzFFmpegSupported();
+  if(!supported && !useFF){ if(must) throw new Error('This browser cannot compress video'); return vcExplain(out, 'this browser cannot compress video (no FFmpeg/MediaRecorder support)'); }
   const info = await vcProbe(file);
-  if(!info || !isFinite(info.duration) || info.duration <= 0 || !info.w || !info.h){ if(must) throw new Error('Could not read video for compression'); return out; }
+  if(!info || !isFinite(info.duration) || info.duration <= 0 || !info.w || !info.h){ if(must) throw new Error('Could not read video for compression'); return vcExplain(out, 'the browser could not read this video file (unsupported format or damaged file)'); }
   const t = vcTarget(info, prof);
-  if(kind === 'long'){ t.bps = Math.round(Math.min(prof.maxBps, Math.max(prof.minBps, 150 * 1048576 * 8 / info.duration))); }   /* aim at about 150 MB when the video is short enough */
-  if(!must){
-    if(info.duration > prof.maxCompressSec) return out;                           /* too long to re-encode in real time */
-    const curBps = file.size * 8 / info.duration;
-    if(curBps <= t.bps * 1.15 && Math.max(info.w, info.h) <= t.maxLong * 1.1) return out;   /* already small */
+  if(kind === 'long'){ t.bps = Math.round(Math.min(prof.maxBps, Math.max(prof.minBps, 100 * 1048576 * 8 / info.duration))); }   /* aim at about 100 MB when the video is short enough */
+  if(!must && info.duration > prof.maxCompressSec){
+    return vcExplain(out, 'video is ' + Math.round(info.duration / 60) + ' min long, too long to compress on a phone/browser (the server will compress it later)');
   }
+  let why = '';
   if(useFF){
     try{
-      const fb = await window.gzFFmpegCompress(file, { w:t.w, h:t.h, fps:prof.fps, videoBps:t.bps, audioBps:prof.audioBps, timeout: Math.round(info.duration * 4000 + 120000) }, onProgress);
-      if(fb && fb.size > 0 && (must || fb.size < file.size * 0.9)) return { file:fb, ext:'mp4', compressed:true };
-      if(!must) return out;                                                        /* not clearly smaller: keep the original */
-    }catch(e){ console.warn('FFmpeg.wasm compression failed, trying the built-in compressor:', e && e.message); }
-    if(!supported){ if(must) throw new Error('Video compression failed'); return out; }
+      const fb = await window.gzFFmpegCompress(file, { w:t.w, h:t.h, fps:prof.fps, videoBps:t.bps, audioBps:prof.audioBps, dur:info.duration, timeout: Math.round(info.duration * 6000 + 180000) }, onProgress);
+      if(fb && fb.size > 0 && (must || fb.size < file.size)) return { file:fb, ext:'mp4', compressed:true, reason:'' };
+      if(!must) return vcExplain(out, 'already well compressed: new copy ' + (fb ? vcMB(fb.size) : '?') + ' is not smaller than the original ' + vcMB(file.size));
+      why = 'FFmpeg result was empty';
+    }catch(e){ why = 'FFmpeg failed: ' + ((e && e.message) || 'unknown error'); console.warn('FFmpeg.wasm compression failed, trying the built-in compressor:', e && e.message); }
+    if(!supported){ if(must) throw new Error('Video compression failed (' + why + ')'); return vcExplain(out, why + ' and no fallback compressor in this browser'); }
   }
   try{
     const blob = await compressVideoFile(file, onProgress, { w:t.w, h:t.h, fps:prof.fps, videoBps:t.bps, audioBps:prof.audioBps });
-    if(blob && blob.size > 0 && (must || blob.size < file.size * 0.9)) return { file:blob, ext:'webm', compressed:true };
-    return out;                                                                    /* not clearly smaller: keep the original */
+    if(blob && blob.size > 0 && (must || blob.size < file.size)) return { file:blob, ext:'webm', compressed:true, reason:'' };
+    return vcExplain(out, 'already well compressed: new copy ' + (blob ? vcMB(blob.size) : '?') + ' is not smaller than the original ' + vcMB(file.size));
   }catch(e){
     console.warn('video compression skipped:', e && e.message);
     if(must) throw e;
-    return out;
+    return vcExplain(out, (why ? why + '; ' : '') + 'compression failed: ' + ((e && e.message) || 'unknown error'));
   }
 }
 /* VC-END */

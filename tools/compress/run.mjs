@@ -58,21 +58,27 @@ for (const doc of todo) {
     const head = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey, Range: 'bytes=0-65535' }));
     await pipeline(head.Body, fs.createWriteStream(inP));
     const mf = moovFirst(inP), info = probe(link), d = decide(info, kind, mf);
-    console.log(`  ${(info.size / 1048576).toFixed(0)} MB, ${Math.round(info.dur)} s, ${info.vcodec}/${info.acodec}, ${info.w}x${info.h}, ~${Math.round(info.bps / 1000)} kbps -> ${d.needs ? 'convert (' + d.why.join(', ') + ')' : 'already fine'}`);
+    console.log(`  ${(info.size / 1048576).toFixed(0)} MB, ${Math.round(info.dur)} s, ${info.vcodec}/${info.acodec}, ${info.w}x${info.h}, ~${Math.round(info.bps / 1000)} kbps -> ${d.needs ? 'convert (' + d.why.join(', ') + ')' : 'not converted (' + d.why.join(', ') + ')'}`);
     const patch = { transcoded: true, transcodeLock: FV.delete(), forceTranscode: FV.delete() };
     if (!v.dur && info.dur) patch.dur = Math.round(info.dur);
-    if (!d.needs) { await doc.ref.update({ ...patch, reviewCopy: false }); kept++; continue; }
+    if (!d.needs) { await doc.ref.update({ ...patch, reviewCopy: false, compressNote: 'Not compressed: ' + d.why.join(', ') }); kept++; continue; }
     /* only a video that really needs converting is downloaded in full */
     const full = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey }));
     await pipeline(full.Body, fs.createWriteStream(inP));
     await transcode(inP, outP, info, kind);
     const outSize = fs.statSync(outP).size;
     if (!outSize) throw new Error('empty output');
+    /* the new file is not smaller and the original already plays everywhere: keep the original and say why */
+    if (!d.mustConvert && outSize >= info.size) {
+      const note = 'Not compressed: already well compressed (new copy ' + (outSize / 1048576).toFixed(1) + ' MB is not smaller than the original ' + (info.size / 1048576).toFixed(1) + ' MB)';
+      console.log('  kept: ' + note);
+      await doc.ref.update({ ...patch, reviewCopy: false, compressNote: note }); kept++; continue;
+    }
     mustMatch(inP, outP);   /* never replace the original with a file whose picture is cut or stuck */
     const base = oldKey.replace(/\.[^./]+$/, '').replace(/-t$/, '');
     const newKey = base + '-t.mp4';
     await new Upload({ client: s3, queueSize: 3, partSize: 16 * 1048576, params: { Bucket: BUCKET, Key: 'v/' + newKey, Body: fs.createReadStream(outP), ContentType: 'video/mp4' } }).done();
-    await doc.ref.update({ ...patch, videoURL: PUBLIC_BASE + newKey.split('/').map(encodeURIComponent).join('/'), reviewCopy: false });
+    await doc.ref.update({ ...patch, videoURL: PUBLIC_BASE + newKey.split('/').map(encodeURIComponent).join('/'), reviewCopy: false, compressNote: 'Compressed ' + (info.size / 1048576).toFixed(1) + ' MB -> ' + (outSize / 1048576).toFixed(1) + ' MB' });
     if (newKey !== oldKey) { try { await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: 'v/' + oldKey })); } catch (e) { console.warn('  could not delete the original:', e.message); } }
     console.log(`  done: ${(info.size / 1048576).toFixed(0)} MB -> ${(outSize / 1048576).toFixed(0)} MB`);
     done++;
