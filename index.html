@@ -1737,11 +1737,13 @@ html #bootLoading .boot-logo{position:relative;z-index:1;opacity:0;visibility:vi
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js" crossorigin="anonymous"></script>
 <script>
-/* The native ad view floats above the page and arrives about a frame late while scrolling: send where the slot will be next. */
-window.gzAdLead = function(el, top){
-  var d = el._adTop === undefined ? 0 : top - el._adTop;
+/* The native ad view floats above the page and arrives a few frames late. In a slow scroll that is hardly visible, so the ad
+   stays; in a fast scroll it would sit far from its slot and cover other content, so it is hidden until the page slows down. */
+window.gzAdFast = function(el, top){
+  var now = Date.now(), d = el._adTop === undefined ? 0 : Math.abs(top - el._adTop);
   el._adTop = top;
-  return Math.round(Math.abs(d) < 120 ? top + d : top); /* a big jump is a layout change, not a scroll */
+  if(d > 4) el._adFastAt = now; /* more than 4 CSS px since the last frame */
+  return now - (el._adFastAt || 0) < 120;
 };
 
 /* ================================================================
@@ -3200,13 +3202,13 @@ function renderAdMobSlide(){
     /* visible only inside the reels area (below the header / above the bottom nav) — not the whole window,
        otherwise the bottom of a scrolled-away ad (INSTALL button) stays stuck over the header */
     const cr = slide.parentElement ? slide.parentElement.getBoundingClientRect() : {top:0, bottom:vh};
-    const shown = r.width > 0 && r.height > 0 && slide.offsetParent !== null && r.bottom > cr.top + 2 && r.top < cr.bottom - 2;
+    const shown = !window.gzAdFast(hole, r.top) && r.width > 0 && r.height > 0 && slide.offsetParent !== null && r.bottom > cr.top + 2 && r.top < cr.bottom - 2;
     if(!registered && r.width > 0 && r.top < vh * 2.5 && r.bottom > -vh * 1.5){ /* only load the ad when the ad slide gets close */
       registered = true; try{ B.registerAdSlot(id); }catch(e){}
     }
     const far = r.top > vh * 2.5 || r.bottom < -vh * 1.5;
     if(registered){
-      const x = Math.round(r.left), y = window.gzAdLead(hole, r.top), w = Math.round(r.width), h = Math.round(r.height);
+      const x = Math.round(r.left), y = Math.round(r.top), w = Math.round(r.width), h = Math.round(r.height);
       const ct = Math.round(cr.top), cb = Math.round(cr.bottom);
       const key = x+','+y+','+w+','+h+','+shown+','+ct+','+cb;
       if(key !== last){
@@ -14061,14 +14063,14 @@ window.gzAiRowHTML=function(kind){
       if(!el.isConnected){ if(was) unreg(); return; }
       was=true;
       var r=hole.getBoundingClientRect(), vh=window.innerHeight, bd=bounds();
-      var vis=r.width>0 && r.height>0 && hole.offsetParent!==null && !overlayOpen() && r.bottom>bd.top+2 && r.top<bd.bottom-2;
+      var vis=!window.gzAdFast(hole, r.top) && r.width>0 && r.height>0 && hole.offsetParent!==null && !overlayOpen() && r.bottom>bd.top+2 && r.top<bd.bottom-2;
       if(!reg && r.width>0 && r.top<vh*2 && r.bottom>-vh){
         reg=true;
         try{ if(B.markFeedSlot) B.markFeedSlot(id); }catch(e){}
         try{ if(kind==='banner') B.registerBannerSlot(id); else B.registerAdSlot(id); }catch(e){}
       }
       if(reg){
-        var x=Math.round(r.left), y=window.gzAdLead(hole, r.top), w=Math.round(r.width), h=Math.round(r.height);
+        var x=Math.round(r.left), y=Math.round(r.top), w=Math.round(r.width), h=Math.round(r.height);
         var key=x+','+y+','+w+','+h+','+vis+','+bd.top+','+bd.bottom;
         if(key!==last){
           last=key;
@@ -14149,8 +14151,8 @@ window.gzAiRowHTML=function(kind){
       if(!reg){ reg = true; try{ B.registerLongSlot(id); }catch(e){} }
       var w = hole.clientWidth; if(w > 0) hole.style.height = Math.round(w * 9 / 16 + 64) + 'px'; /* 16:9 media + 64px info row, same as a video card */
       var r = hole.getBoundingClientRect(), bd = bounds(), vh = window.innerHeight;
-      var vis = card.style.display !== 'none' && r.width > 0 && r.height > 0 && hole.offsetParent !== null && !overlayOpen(card) && r.bottom > bd.top + 2 && r.top < bd.bottom - 2;
-      var x = Math.round(r.left), y = window.gzAdLead(hole, r.top), ww = Math.round(r.width), hh = Math.round(r.height);
+      var vis = !window.gzAdFast(hole, r.top) && card.style.display !== 'none' && r.width > 0 && r.height > 0 && hole.offsetParent !== null && !overlayOpen(card) && r.bottom > bd.top + 2 && r.top < bd.bottom - 2;
+      var x = Math.round(r.left), y = Math.round(r.top), ww = Math.round(r.width), hh = Math.round(r.height);
       var key = x+','+y+','+ww+','+hh+','+vis+','+bd.top+','+bd.bottom;
       if(key !== last){ last = key; try{ B.updateAdRectClipped(id, x, y, ww, hh, vis, bd.top, bd.bottom); }catch(e){} }
       if(r.top > vh * 2 || r.bottom < -vh) setTimeout(tick, 300); else requestAnimationFrame(tick);
@@ -14691,10 +14693,10 @@ document.addEventListener('pointerdown',function(e){
       var act=false; try{ act=!!activeFn(); }catch(e){}
       if(act && !host._gzFail) host.style.display='';
       var r=hole.getBoundingClientRect(), bd=boundsFn(), vh=window.innerHeight;
-      var vis=act && r.width>0 && r.height>0 && r.bottom>bd.top+2 && r.top<bd.bottom-2;
+      var vis=!window.gzAdFast(hole, r.top) && act && r.width>0 && r.height>0 && r.bottom>bd.top+2 && r.top<bd.bottom-2;
       if(!reg && act && r.width>0){ reg=true; try{ if(kind==='banner') B.registerBannerSlot(id); else B.registerAdSlot(id); }catch(e){} }
       if(reg){
-        var x=Math.round(r.left), y=window.gzAdLead(hole, r.top), w=Math.round(r.width), h=Math.round(r.height), key=x+','+y+','+w+','+h+','+vis+','+bd.top+','+bd.bottom;
+        var x=Math.round(r.left), y=Math.round(r.top), w=Math.round(r.width), h=Math.round(r.height), key=x+','+y+','+w+','+h+','+vis+','+bd.top+','+bd.bottom;
         if(key!==last){ last=key; try{ if(B.updateAdRectClipped) B.updateAdRectClipped(id,x,y,w,h,vis,bd.top,bd.bottom); else B.updateAdRect(id,x,y,w,h,vis); }catch(e){} }
       }
       if(act) requestAnimationFrame(tick); else setTimeout(tick,300);
