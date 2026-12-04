@@ -460,6 +460,8 @@
   #editChannelScreen.show{display:block;}
   #monetizeScreen{position:absolute;inset:0;background:var(--bg);z-index:95;overflow-y:auto;}
   #monetizeScreen.hidden{display:none;}
+  .gz-rep.gz-del{border-color:var(--text-dim,#888);color:var(--text-dim,#888);background:transparent;}
+  .gz-rep.gz-del.armed{border-color:#e5484d;color:#e5484d;background:rgba(229,72,77,.10);}
   .gz-rep{display:inline-block;margin-left:8px;padding:3px 10px;border:1.5px solid #e5484d;border-radius:14px;font-size:12.5px;font-weight:700;line-height:1.3;color:#e5484d;background:rgba(229,72,77,.10);cursor:pointer;vertical-align:middle;}
   .earn-status{margin:16px;padding:16px;border-radius:12px;text-align:center;font-weight:700;font-size:15px;}
   .earn-status.eligible{background:rgba(47,191,113,.15);color:var(--green);border:1px solid var(--green);}
@@ -5630,12 +5632,29 @@ function renderComments(comments){
     c.insertAdjacentHTML('beforeend', `
       <div class="comment-item">
         <div class="avatar" data-bduid="${String(cm.authorId||'').replace(/[^\w-]/g,'')}" style="background:${colorFor(cm.authorName)}">${cm.authorLogo ? `<img src="${safeUrl(cm.authorLogo)}">` : initials(cm.authorName)}</div>
-        <div><div class="c-name"><span data-tk="${gzEsc(cm.authorId||'')}">${gzEsc(cm.authorName)}</span>${cm.creatorHeart ? ' <span title="Loved by creator">❤️</span>' : ''}</div><div class="c-text">${gzEsc(cm.text)}</div><div class="c-meta">${timeAgo(cm.createdAt)}${(currentUser && cm.authorId!==currentUser.uid) ? ' <a class="gz-rep" data-vcrep="'+gzEsc(cm.id)+'">🚩 Report</a>' : ''}</div></div>
+        <div><div class="c-name"><span data-tk="${gzEsc(cm.authorId||'')}">${gzEsc(cm.authorName)}</span>${cm.creatorHeart ? ' <span title="Loved by creator">❤️</span>' : ''}</div><div class="c-text">${gzEsc(cm.text)}</div><div class="c-meta">${timeAgo(cm.createdAt)}${(currentUser && cm.authorId!==currentUser.uid) ? ' <a class="gz-rep" data-vcrep="'+gzEsc(cm.id)+'">🚩 Report</a>' : ''}${(currentUser && (cm.authorId===currentUser.uid || (currentCommentItem && currentCommentItem.channelId===currentUser.uid))) ? ' <a class="gz-rep gz-del" data-vcdel="'+gzEsc(cm.id)+'">🗑 Delete</a>' : ''}</div></div>
       </div>`);
     applyChannelBadgeToAvatar(cm.authorId, c.lastElementChild.querySelector('.avatar'));
   });
   c.scrollTop = c.scrollHeight;
 }
+/* delete a video comment: my own, or any comment on my own video (Firestore rules allow exactly this). Two taps = confirm (no popup, works in the app). */
+document.getElementById('commentsListContainer').addEventListener('click', async e=>{
+  const d = e.target.closest('[data-vcdel]'); if(!d || !currentCommentItem || !currentUser) return;
+  if(!d.classList.contains('armed')){
+    d.classList.add('armed'); d.textContent = 'Tap again to delete';
+    setTimeout(()=>{ if(d.isConnected){ d.classList.remove('armed'); d.textContent = '🗑 Delete'; } }, 3000);
+    return;
+  }
+  const vid = currentCommentItem.id, cid = d.dataset.vcdel;
+  d.style.pointerEvents = 'none'; d.textContent = 'Deleting…';
+  try{
+    const vref = db.collection('videos').doc(vid);
+    await vref.collection('comments').doc(cid).delete();
+    vref.update({commentsCount: firebase.firestore.FieldValue.increment(-1)}).catch(()=>{});
+    toast('Comment deleted');
+  }catch(err){ d.style.pointerEvents = ''; d.classList.remove('armed'); d.textContent = '🗑 Delete'; toast('Could not delete: ' + (err.message||err)); }
+});
 document.getElementById('commentsListContainer').addEventListener('click', e=>{
   const a = e.target.closest('[data-vcrep]'); if(!a || !currentCommentItem) return;
   const id = a.dataset.vcrep, item = a.closest('.comment-item');
