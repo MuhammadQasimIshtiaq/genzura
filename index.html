@@ -15908,8 +15908,9 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   function shuf(arr,seed){var a=arr.slice(),r=rng(seed);for(var i=a.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
   function render(){
     var box=$('longFeed');if(!box)return;
+    var nat=!!(window.AndroidHome&&AndroidHome.setItems);
     var L=list.filter(function(v){return !v.underReview&&v.videoURL&&!(window.isBlockedUid&&isBlockedUid(v.channelId))});
-    if(!L.length){box.innerHTML='<div class="lg-empty">No long videos yet.<br>Tap + and choose <b>Long video</b> to upload one.</div>';return}
+    if(!L.length){box._data=[];if(nat)sendNative();box.innerHTML='<div class="lg-empty">No long videos yet.<br>Tap + and choose <b>Long video</b> to upload one.</div>';return}
     /* shuffled (not newest-first); when the end is reached another freshly shuffled round follows, so it never ends - like reels */
     var all=[];
     for(var r=0;r<rounds;r++){ if(r>0&&L.length<4)break; if(seeds[r]==null)seeds[r]=Math.random(); all=all.concat(shuf(L,seeds[r])); }
@@ -15920,8 +15921,42 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
        +'<div><p class="lg-t">'+esc(v.title)+'</p><div class="lg-s"><span class="lg-ch" data-tk="'+esc(v.channelId||'')+'">'+esc(v.channelName)+'</span><span class="lg-sep"> · </span><span class="lg-vw">'+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):'')+'</span></div></div></div></div>';
     }).join('')+(L.length>=4?'<div id="lgMore" style="height:60px"></div>':'');
     box._data=all; box._base=L;
+    if(nat){ sendNative(); return; } /* new app: Android draws this list (with its ads) over the page */
     try{ box._ladCnt=0; box._ladN=0; window.gzLongAds && window.gzLongAds.fill(box, function(){ var h=document.querySelector('#app > header'), n=document.querySelector('nav'); return {top:h?Math.round(h.getBoundingClientRect().bottom):0, bottom:n?Math.round(n.getBoundingClientRect().top):window.innerHeight}; }, '.lg-card'); }catch(e){}
     var m=$('lgMore'); if(m&&window.IntersectionObserver){ new IntersectionObserver(function(en,ob){ if(en[0].isIntersecting&&!busy){busy=true;ob.disconnect();rounds++;setTimeout(function(){render();busy=false},0)} },{rootMargin:'600px'}).observe(m); }
+  }
+  /* ---- native Home feed (new Android app) ---- */
+  var sentAds=null,sentDark=null,lastArea='';
+  function adsOn(){try{return !!(window.gzLongAds&&gzLongAds.on())}catch(e){return false}}
+  function isDark(){var m=(getComputedStyle(document.body).backgroundColor||'').match(/\d+/g);return !!m&&(+m[0]+ +m[1]+ +m[2])<384}
+  function sendNative(){
+    var box=$('longFeed');if(!box||!box._data)return;
+    sentAds=adsOn();sentDark=isDark();
+    AndroidHome.setItems(JSON.stringify({ads:sentAds,dark:sentDark,items:box._data.map(function(v){
+      return {id:v.id,title:String(v.title||''),sub:(v.channelName||'')+' · '+(v.views||0)+' views · '+(window.timeAgo?timeAgo(v.createdAt):''),thumb:v.thumbURL||'',logo:v.channelLogo||'',dur:dur(v.dur)};
+    })}));
+  }
+  /* the native list floats above the page, so show it only while nothing else of the page covers the Home list */
+  function homeUncovered(box,top,bottom){
+    var view=$('longView');
+    if(!view||!view.classList.contains('active')||box.offsetParent===null||!box._data||!box._data.length)return false;
+    if(document.querySelector('.ig-ov.show,.sheet-backdrop.show,.gz-ov,.gz-page,#gzRptOv,#cvOv:not(.hidden),#sqOv:not(.hidden),.rm-ov:not(.hidden),#playerScreen.show,#searchScreen.show,#channelScreen.show,#commentsScreen.show,#uploadScreen.show'))return false;
+    return [.1,.5,.9].every(function(fx){return [top+12,(top+bottom)/2,bottom-12].every(function(y){
+      var el=document.elementFromPoint(window.innerWidth*fx,y);return !!el&&(box.contains(el)||el.contains(box));
+    })});
+  }
+  if(window.AndroidHome&&AndroidHome.setArea){
+    setInterval(function(){
+      var box=$('longFeed');if(!box)return;
+      if(box._data&&(sentAds!==adsOn()||sentDark!==isDark()))sendNative();
+      var h=document.querySelector('#app > header'),n=document.querySelector('nav');
+      var top=Math.max(0,h?Math.round(h.getBoundingClientRect().bottom):0),bottom=n?Math.round(n.getBoundingClientRect().top):window.innerHeight;
+      var vis=homeUncovered(box,top,bottom);
+      /* re-sent while visible: Android hides the list itself on a tap */
+      var key=top+','+bottom+','+vis;if(vis||key!==lastArea){lastArea=key;AndroidHome.setArea(top,bottom,vis)}
+    },120);
+    window.__gzHomeOpen=function(id){var v=list.filter(function(x){return x.id===id})[0];if(v&&window.openPlayer)openPlayer(v)};
+    window.__gzHomeMore=function(){rounds++;render()};
   }
   function start(){
     if(started||!window.firebase||!firebase.apps||!firebase.apps.length)return;started=true;
