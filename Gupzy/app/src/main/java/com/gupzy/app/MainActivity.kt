@@ -47,8 +47,7 @@ import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.interstitial.InterstitialAd
-import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.VideoController
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
@@ -81,13 +80,6 @@ class MainActivity : AppCompatActivity() {
         get() = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     private val adUnitId: String
         get() = if (USE_TEST_ADS_IN_DEBUG && isDebugBuild) TEST_AD_UNIT_ID else AD_UNIT_ID
-    // ---- Pre-roll ad before every long video (full-screen interstitial; video ads get Google's own Skip button after ~5 s) ----
-    // REQUIRED for real ads: create an "Interstitial" ad unit in AdMob and paste its ID here (looks like ca-app-pub-7406732684304613/XXXXXXXXXX).
-    // While this is blank, release builds simply play the video with no pre-roll. Debug builds always use Google's test interstitial.
-    private val PREROLL_UNIT_ID = "ca-app-pub-7406732684304613/2230346893"
-    private val TEST_PREROLL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
-    private val prerollUnitId: String
-        get() = if (USE_TEST_ADS_IN_DEBUG && isDebugBuild) TEST_PREROLL_UNIT_ID else PREROLL_UNIT_ID
     private val TAG = "ATAds" // Logcat filter: tag:ATAds
     // TEMPORARY while finding out why real ads do not fill: shows the AdMob error code once per app launch in release builds too.
     // Set to false once ads show properly.
@@ -195,6 +187,33 @@ class MainActivity : AppCompatActivity() {
             mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
         else mpm.createScreenCaptureIntent()
         screenCastProjectionLauncher.launch(intent)
+    }
+
+    // ---- Hand-off from the native screens (NativeMainActivity): open a web tab, sync the login, sync log out ----
+    private var handoffJs: String? = null
+
+    private fun buildHandoff(i: Intent?): String? {
+        if (i == null) return null
+        val tab = i.getStringExtra("native_tab")?.takeIf { Regex("^[A-Za-z]{1,24}$").matches(it) }
+        val gid = i.getStringExtra("native_gid")
+        val signOut = com.gupzy.app.nativeui.Session.consumeWebSignOut(this)
+        i.removeExtra("native_tab"); i.removeExtra("native_gid")
+        if (tab == null && gid == null && !signOut) return null
+        val sb = StringBuilder("(function(){")
+        if (gid != null || signOut) {
+            sb.append("function si(a){try{a.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(")
+                .append(JSONObject.quote(gid ?: "")).append(")).catch(function(){})}catch(e){}}")
+            sb.append("function au(n){try{if(window.firebase&&firebase.apps&&firebase.apps.length){var a=firebase.auth();var un=a.onAuthStateChanged(function(u){if(un)un();")
+            if (signOut) sb.append("if(u){a.signOut().then(function(){").append(if (gid != null) "si(a)" else "").append("})}else{").append(if (gid != null) "si(a)" else "").append("}")
+            else sb.append("if(!u){si(a)}")
+            sb.append("});return}}catch(e){}if(n>0)setTimeout(function(){au(n-1)},400)}au(40);")
+        }
+        if (tab != null) {
+            sb.append("function go(n){try{if(window.goTab&&document.querySelector('.nav-btn[data-view=\"").append(tab)
+                .append("\"]')){goTab('").append(tab).append("');return}}catch(e){}if(n>0)setTimeout(function(){go(n-1)},300)}go(40);")
+        }
+        sb.append("})();")
+        return sb.toString()
     }
 
     private fun jsCall(code: String) {
@@ -752,6 +771,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent); setIntent(intent); handleCallIntent(intent)
+        buildHandoff(intent)?.let { jsCall(it) }
         if (intent?.getBooleanExtra("open_chats_app", false) == true) { intent?.removeExtra("open_chats_app"); tryChatsHandoff(true) }
         intent?.data?.let { d -> if (d.scheme == "https" && d.host == Uri.parse(getString(R.string.site_url)).host) { lastRequestedUrl = d.toString(); pageLoadRetries = 0; webView.loadUrl(d.toString()) } }
     }
@@ -1032,6 +1052,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        handoffJs = buildHandoff(intent)
         fetchInstallReferrer()
 
         // Android 14+: full-screen incoming-call screen needs this special permission; ask once.
@@ -1154,6 +1175,7 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onPageFinished(view: WebView, url: String?) {
                 pageHost = Uri.parse(url ?: "").host ?: ""
+                handoffJs?.let { js -> handoffJs = null; jsCall(js) }
                 if (url != null && url.startsWith(getString(R.string.site_url))) pageLoadRetries = 0
             }
         }
@@ -1279,6 +1301,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.addJavascriptInterface(AdBridge(), "AndroidAdBridge")
+        webView.addJavascriptInterface(HomeBridge(), "AndroidHome")
         webView.addJavascriptInterface(LiveBridge(), "AndroidLive")
         webView.addJavascriptInterface(PushBridge(), "AndroidPush")
         webView.addJavascriptInterface(AuthBridge(), "AndroidAuth")
@@ -1344,7 +1367,20 @@ class MainActivity : AppCompatActivity() {
         if ((CallService.active || VideoCompressHub.busy) && ::webView.isInitialized) webView.resumeTimers()   // never freeze the page during a call
     }
 
+    // ---- Native Home feed, exposed to the website as window.AndroidHome ----
+    private var nativeHome: NativeHome? = null
+    private fun home(): NativeHome = nativeHome
+        ?: NativeHome(this, adOverlay, adUnitId, { inflateAndBind(it, true) }, { jsCall(it) }).also { nativeHome = it }
+
+    inner class HomeBridge {
+        @JavascriptInterface fun setItems(json: String) {
+            runOnUiThread { try { home().setItems(json) } catch (e: Exception) { Log.e(TAG, "native home: ${e.message}") } }
+        }
+        @JavascriptInterface fun setArea(top: Int, bottom: Int, visible: Boolean) { runOnUiThread { home().setArea(top, bottom, visible) } }
+    }
+
     override fun onDestroy() {
+        nativeHome?.destroy(); nativeHome = null
         if (CallService.active && !isChangingConfigurations && ::webView.isInitialized) {
             // app swiped from recents during a call: keep the page (and the call) alive in the foreground service's process
             try {
@@ -1478,11 +1514,14 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { longSlots.add(id); wantedSlots.add(id); loadNativeAdFor(id) }
         }
 
-        /** true when a pre-roll (interstitial) is loaded and showPreroll will really show something */
-        @JavascriptInterface fun prerollReady(): Boolean = prerollAd != null
+        /** true when a pre-roll ad is loaded and showPreroll will really show something */
+        @JavascriptInterface fun prerollReady(): Boolean = prerollIsReady()
 
-        /** Shows the pre-roll before a long video. When it closes (skipped, finished, failed) the page gets window.__prerollDone(token). */
-        @JavascriptInterface fun showPreroll(token: String) { runOnUiThread { showPrerollNow(token) } }
+        /** Shows the pre-roll INSIDE the player area (x,y,w,h in CSS px). When it ends / is skipped / fails the page gets window.__prerollDone(token). */
+        @JavascriptInterface fun showPreroll(token: String, x: Int, y: Int, w: Int, h: Int) { runOnUiThread { showPrerollNow(token, x, y, w, h) } }
+
+        /** The player was closed while the pre-roll was showing. */
+        @JavascriptInterface fun cancelPreroll() { runOnUiThread { prerollFinisher?.invoke() } }
 
         @JavascriptInterface
         fun registerAdSlot(id: String) {
@@ -1569,36 +1608,88 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---- Pre-roll (interstitial) before long videos ----
-    @Volatile private var prerollAd: InterstitialAd? = null
+    // ---- Pre-roll: a native video ad shown INSIDE the video player area (not full screen) before a long video ----
+    // Uses the same native ad unit as the reels. Skip button appears after 5 s; the video starts when the ad ends or is skipped.
+    @Volatile private var prerollNative: NativeAd? = null
+    @Volatile private var prerollLoadedAt = 0L
     private var prerollLoading = false
-    private var prerollShowing = false
+    private var prerollFinisher: (() -> Unit)? = null
+
+    private fun prerollIsReady(): Boolean = prerollNative != null && System.currentTimeMillis() - prerollLoadedAt < 50 * 60_000L
 
     private fun loadPreroll() {
-        val unit = prerollUnitId
-        if (unit.isBlank() || prerollAd != null || prerollLoading) return
+        if (prerollLoading || isFinishing || isDestroyed) return
+        if (prerollIsReady()) return
+        prerollNative?.destroy(); prerollNative = null
         prerollLoading = true
-        InterstitialAd.load(this, unit, AdRequest.Builder().build(), object : InterstitialAdLoadCallback() {
-            override fun onAdLoaded(ad: InterstitialAd) { prerollLoading = false; prerollAd = ad; Log.d(TAG, "Preroll loaded") }
-            override fun onAdFailedToLoad(err: LoadAdError) {
-                prerollLoading = false; prerollAd = null
-                Log.e(TAG, "Preroll failed: code=${err.code} msg=${err.message}")
-                mainHandler.postDelayed({ loadPreroll() }, 30_000) // retry in 30 s
+        AdLoader.Builder(this, adUnitId)
+            .forNativeAd { ad ->
+                prerollLoading = false
+                if (isDestroyed) { ad.destroy(); return@forNativeAd }
+                prerollNative = ad; prerollLoadedAt = System.currentTimeMillis(); Log.d(TAG, "Preroll (native) loaded")
             }
-        })
+            .withAdListener(object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    prerollLoading = false
+                    Log.e(TAG, "Preroll failed: code=${error.code} msg=${error.message}")
+                    mainHandler.postDelayed({ loadPreroll() }, 30_000)
+                }
+            })
+            .withNativeAdOptions(
+                NativeAdOptions.Builder()
+                    .setMediaAspectRatio(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_LANDSCAPE)
+                    .setVideoOptions(VideoOptions.Builder().setStartMuted(false).build())
+                    .build()
+            )
+            .build()
+            .loadAd(AdRequest.Builder().build())
     }
 
-    private fun showPrerollNow(token: String) {
-        val ad = prerollAd
-        if (ad == null || prerollShowing) { loadPreroll(); jsCall("window.__prerollDone && window.__prerollDone(${JSONObject.quote(token)})"); return }
-        prerollAd = null
-        prerollShowing = true
-        fun done() { prerollShowing = false; loadPreroll(); jsCall("window.__prerollDone && window.__prerollDone(${JSONObject.quote(token)})") }
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() { done() }
-            override fun onAdFailedToShowFullScreenContent(e: AdError) { Log.e(TAG, "Preroll show failed: ${e.message}"); done() }
+    /** x/y/w/h = the player's video area in CSS px. The ad is drawn exactly there. */
+    private fun showPrerollNow(token: String, x: Int, y: Int, w: Int, h: Int) {
+        val ad = prerollNative
+        val doneJs = "window.__prerollDone && window.__prerollDone(${JSONObject.quote(token)})"
+        if (ad == null || !prerollIsReady() || prerollFinisher != null || w <= 0 || h <= 0) { loadPreroll(); jsCall(doneJs); return }
+        prerollNative = null
+        val adView = inflateAndBind(ad, R.layout.native_ad_preroll_layout)
+        val wrapper = FrameLayout(this)
+        wrapper.addView(adView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        wrapper.layoutParams = FrameLayout.LayoutParams((w * density).toInt(), (h * density).toInt())
+        wrapper.translationX = x * density
+        wrapper.translationY = y * density
+        adOverlay.addView(wrapper)
+
+        val skip = adView.findViewById<android.widget.TextView>(R.id.ad_skip)
+        var finished = false
+        fun endPreroll() {
+            if (finished) return
+            finished = true
+            prerollFinisher = null
+            try { adOverlay.removeView(wrapper) } catch (e: Throwable) {}
+            ad.destroy()
+            loadPreroll()
+            jsCall(doneJs)
         }
-        ad.show(this)
+        prerollFinisher = { endPreroll() }
+        // video ad finished -> start the video; image ad -> 8 s
+        val hasVideo = ad.mediaContent?.hasVideoContent() == true
+        if (hasVideo) {
+            ad.mediaContent?.videoController?.videoLifecycleCallbacks = object : VideoController.VideoLifecycleCallbacks() {
+                override fun onVideoEnd() { endPreroll() }
+            }
+        } else mainHandler.postDelayed({ endPreroll() }, 8_000)
+        mainHandler.postDelayed({ endPreroll() }, 90_000) // safety: never keep the viewer waiting forever
+        // skip button: countdown 5..1, then "Skip ad"
+        var left = 5
+        skip.isEnabled = false
+        val tick = object : Runnable {
+            override fun run() {
+                if (finished) return
+                if (left > 0) { skip.text = "Skip in $left"; left--; mainHandler.postDelayed(this, 1000) }
+                else { skip.text = "Skip ad  \u23ED"; skip.isEnabled = true; skip.setOnClickListener { endPreroll() } }
+            }
+        }
+        tick.run()
     }
 
     private fun loadBannerFor(slotId: String) {
@@ -1611,11 +1702,7 @@ class MainActivity : AppCompatActivity() {
         av.adUnitId = unit
         val wrapper = SwipeFrame(this)
         wrapper.addView(av, FrameLayout.LayoutParams(size.getWidthInPixels(this), size.getHeightInPixels(this), android.view.Gravity.CENTER))
-        wrapper.onSwipe = { dir ->
-            webView.evaluateJavascript(
-                if (feedSlots.contains(slotId)) "window.__gzFeedSwipe && window.__gzFeedSwipe($dir)"
-                else if (dir > 0) "window.__reelNext && window.__reelNext()" else "window.__reelPrev && window.__reelPrev()", null)
-        }
+        wrapper.target = webView   // a swipe that starts on the ad scrolls the page like any other swipe
         wrapper.layoutParams = FrameLayout.LayoutParams(0, 0)
         wrapper.visibility = android.view.View.INVISIBLE
         av.adListener = object : AdListener() {
@@ -1655,12 +1742,7 @@ class MainActivity : AppCompatActivity() {
                 val wrapper = SwipeFrame(this)
                 wrapper.addView(adView, FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-                wrapper.onSwipe = { dir ->
-                    webView.evaluateJavascript(
-                        if (longSlots.contains(slotId)) "window.__gzLongSwipe && window.__gzLongSwipe('$slotId', $dir)"
-                        else if (feedSlots.contains(slotId)) "window.__gzFeedSwipe && window.__gzFeedSwipe($dir)"
-                        else if (dir > 0) "window.__reelNext && window.__reelNext()" else "window.__reelPrev && window.__reelPrev()", null)
-                }
+                wrapper.target = webView   // a swipe that starts on the ad scrolls the page like any other swipe
                 // start invisible until the slot position is known
                 wrapper.layoutParams = FrameLayout.LayoutParams(0, 0)
                 wrapper.visibility = android.view.View.INVISIBLE
@@ -1697,8 +1779,11 @@ class MainActivity : AppCompatActivity() {
         adLoader.loadAd(AdRequest.Builder().build())
     }
 
-    private fun inflateAndBind(nativeAd: NativeAd, card: Boolean = false): NativeAdView {
-        val adView = LayoutInflater.from(this).inflate(if (card) R.layout.native_ad_card_layout else R.layout.native_ad_layout, null) as NativeAdView
+    private fun inflateAndBind(nativeAd: NativeAd, card: Boolean = false): NativeAdView =
+        inflateAndBind(nativeAd, if (card) R.layout.native_ad_card_layout else R.layout.native_ad_layout)
+
+    private fun inflateAndBind(nativeAd: NativeAd, layoutRes: Int): NativeAdView {
+        val adView = LayoutInflater.from(this).inflate(layoutRes, null) as NativeAdView
 
         val mediaView = adView.findViewById<com.google.android.gms.ads.nativead.MediaView>(R.id.ad_media)
         val headlineView = adView.findViewById<android.widget.TextView>(R.id.ad_headline)
@@ -1732,15 +1817,13 @@ class MainActivity : AppCompatActivity() {
 }
 
 
-/** Sits around the native ad. Taps still go to the ad (CTA / media), but a vertical swipe is taken over
- *  and forwarded to the web feed as "next reel" / "previous reel". */
+/** Sits around an ad. Taps go to the ad. As soon as the finger moves, the whole gesture is handed to the WebView,
+ *  so the page (feed, reels, profile, upload page) follows the finger and flings exactly as it does outside the ad. */
 class SwipeFrame(context: Context) : FrameLayout(context) {
-    var onSwipe: ((Int) -> Unit)? = null
-    private var downX = 0f
-    private var downY = 0f
-    private var swiping = false
+    var target: android.view.View? = null
+    private var down: MotionEvent? = null
+    private var forwarding = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private val minSwipe = 48f * context.resources.displayMetrics.density
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -1750,46 +1833,45 @@ class SwipeFrame(context: Context) : FrameLayout(context) {
         return super.dispatchTouchEvent(ev)
     }
 
-    private var fired = false
-    private val triggerDist = 26f * context.resources.displayMetrics.density
-
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; swiping = false; fired = false }
-            MotionEvent.ACTION_MOVE -> {
-                val dy = ev.y - downY
-                val dx = ev.x - downX
-                if (!swiping && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) swiping = true
-            }
-            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> swiping = false
-        }
-        return swiping
+        track(ev)
+        return forwarding
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_MOVE -> {
-                // go to the next/previous reel as soon as the finger has moved a short way — no need to lift it first
-                val dy = ev.y - downY
-                if (swiping && !fired && Math.abs(dy) >= triggerDist) {
-                    fired = true
-                    onSwipe?.invoke(if (dy < 0) 1 else -1)
-                }
-                if (swiping) return true
-            }
-            MotionEvent.ACTION_UP -> {
-                if (swiping) {
-                    val dy = ev.y - downY
-                    swiping = false
-                    // short quick flick that never reached the live threshold
-                    if (!fired && Math.abs(dy) >= slop * 2) onSwipe?.invoke(if (dy < 0) 1 else -1)
-                    fired = false
-                    return true
-                }
-            }
-            MotionEvent.ACTION_CANCEL -> { swiping = false; fired = false }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) return true
+        if (forwarding) {
+            forward(ev)
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) forwarding = false
+        } else {
+            track(ev)
         }
-        return swiping || super.onTouchEvent(ev)
+        return true
+    }
+
+    /** Watches a gesture until it becomes a swipe. Screen (raw) coordinates are used because this view moves while the page scrolls. */
+    private fun track(ev: MotionEvent) {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { forwarding = false; down?.recycle(); down = MotionEvent.obtain(ev) }
+            MotionEvent.ACTION_MOVE -> {
+                val d = down ?: return
+                if (!forwarding && (Math.abs(ev.rawX - d.rawX) > slop || Math.abs(ev.rawY - d.rawY) > slop)) {
+                    forwarding = true
+                    forward(d)
+                    forward(ev)
+                }
+            }
+        }
+    }
+
+    private fun forward(ev: MotionEvent) {
+        val t = target ?: return
+        val loc = IntArray(2)
+        t.getLocationOnScreen(loc)
+        val copy = MotionEvent.obtain(ev)
+        copy.setLocation(ev.rawX - loc[0], ev.rawY - loc[1])
+        t.dispatchTouchEvent(copy)
+        copy.recycle()
     }
 }
 

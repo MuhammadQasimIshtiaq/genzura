@@ -111,6 +111,22 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
 
+        <!-- ===== Native app screens (Phase 1). NativeMainActivity is now the launcher (through the icon aliases below). ===== -->
+        <activity
+            android:name=".nativeui.NativeMainActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.ArainTube" />
+        <activity
+            android:name=".nativeui.PlayerActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:theme="@style/Theme.ArainTube" />
+        <activity
+            android:name=".nativeui.ChannelActivity"
+            android:exported="false"
+            android:theme="@style/Theme.ArainTube" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -136,7 +152,7 @@
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
             android:label="Gupzy"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".nativeui.NativeMainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -149,7 +165,7 @@
             android:icon="@mipmap/ic_launcher_gold"
             android:roundIcon="@mipmap/ic_launcher_gold_round"
             android:label="Gupzy"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".nativeui.NativeMainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -162,7 +178,7 @@
             android:icon="@mipmap/ic_launcher_dark"
             android:roundIcon="@mipmap/ic_launcher_dark_round"
             android:label="Gupzy"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".nativeui.NativeMainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -175,7 +191,7 @@
             android:icon="@mipmap/ic_launcher_rainbow"
             android:roundIcon="@mipmap/ic_launcher_rainbow_round"
             android:label="Gupzy"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".nativeui.NativeMainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

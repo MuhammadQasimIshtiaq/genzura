@@ -112,7 +112,15 @@ class PushService : FirebaseMessagingService() {
         if (isCall) ackRinging((d["callId"] ?: "").filter { it.isLetterOrDigit() })   // token-based, works even without callId
 
         ensureChannels(this)
-        val open = Intent(this, MainActivity::class.java).apply {
+        // Activity-type alerts (like / comment / follow / reel / mention / tag / reply) open the NATIVE Activity tab;
+        // calls, chats, anonymous inbox and Gupzy Time stay in the web app.
+        val nativeTags = setOf("n_like", "n_comment", "n_follow", "n_reelLike", "n_reelComment", "n_mention", "n_tag", "n_reply", "n_commentLike")
+        val open = if (tag in nativeTags)
+            Intent(this, com.gupzy.app.nativeui.NativeMainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("open_tab", 2)
+            }
+        else Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pi = PendingIntent.getActivity(this, tag.hashCode(), open,

@@ -11,8 +11,8 @@ android {
         applicationId "com.gupzy.app"
         minSdk 24
         targetSdk 34
-        versionCode 10
-        versionName "2.3.0"
+        versionCode 15
+        versionName "3.2.0"
     }
 
     // Fixed signing key so the SHA-1 never changes between builds/machines
@@ -50,6 +50,7 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.gms:play-services-ads:23.0.0'
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2' // native Home feed
     // Native WebRTC (screen cast from a foreground service so it keeps streaming while you play a game)
     implementation 'io.getstream:stream-webrtc-android:1.3.9'
     // Native push notifications (FCM)
@@ -66,6 +67,12 @@ dependencies {
     implementation 'androidx.media3:media3-transformer:1.3.1'
     implementation 'androidx.media3:media3-effect:1.3.1'
     implementation 'androidx.media3:media3-common:1.3.1'
+    // ---- Native app (Phase 1: Login, Home, Player, Profile) ----
+    implementation 'com.google.firebase:firebase-auth'        // native Firebase login (version comes from the BoM)
+    implementation 'com.google.firebase:firebase-firestore'   // native reads of the same videos/channels data as the website
+    implementation 'androidx.media3:media3-exoplayer:1.3.1'   // native video player
+    implementation 'androidx.media3:media3-ui:1.3.1'          // player controls (PlayerView)
+    implementation 'io.coil-kt:coil:2.6.0'                    // image loading (thumbnails, avatars)
 }
 
 // Push notifications: needs app/google-services.json (Firebase Console -> Project settings -> Your apps -> Android app

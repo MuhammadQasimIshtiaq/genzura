@@ -77,3 +77,55 @@ screen-cast service (`AndroidLive.setIceServers`), so live/screen-cast works acr
 ## E2EE
 Runs inside the website (WebCrypto + IndexedDB in the WebView) — nothing extra needed in the app. Do not "Clear data"
 for the app, that deletes the local encryption keys.
+
+
+## Native app — Phase 1 (v3.0.0)
+The app now opens on **native** screens (package `com.gupzy.app.nativeui`, launcher = `NativeMainActivity`):
+
+| Screen | File | Notes |
+|---|---|---|
+| Login | `NativeMainActivity.kt` | Google (Credential Manager) -> Firebase Auth. The Google token is also handed to the WebView so you are logged in there too. |
+| Home | `HomeScreen.kt`, `VideoAdapter.kt` | Same long-video feed as the website (`videos` where `kind == long`), shuffled, endless, pull to refresh. |
+| Video player | `PlayerActivity.kt` | Media3 ExoPlayer, fullscreen, channel row, description. Counts the view through the same Worker `/view` as the website. |
+| Profile / channel | `ChannelView.kt`, `ChannelActivity.kt` | Avatar, name, subscribers, videos. Log out (also logs the WebView out). |
+
+Still in the WebView (`MainActivity`) until converted: **Reels, Activity (notifications), Chats, Calls, Studio/upload, Search, Settings, Monetization**.
+The bottom bar opens those web tabs (`goTab('shortsView')`, `goTab('notifView')`).
+
+NOT in Phase 1 yet: AdMob native ads inside the native Home list (the old `NativeHome.kt` is no longer used), subscribe button, likes, comments, search.
+
+New Gradle dependencies: firebase-auth, firebase-firestore, media3-exoplayer, media3-ui, coil.
+
+
+## Native ads (Home / Player / Channel) — NEW
+`nativeui/Ads.kt` holds every AdMob ad of the native screens. They are real views INSIDE the screens (no WebView overlay), so they scroll,
+clip and rotate exactly like the content around them.
+- Home feed + other people's channels: native ad card after every 3rd video (max 30 per list). No ad ready yet = row takes no space, it appears when one loads.
+- Video player: skippable pre-roll (5 s countdown) inside the player area before the video starts; one ad card under the description.
+- Own profile: LARGE_BANNER between the buttons and the videos.
+- `Ads.showRewarded(activity) { "earned" | "closed" | "failed" }` is ready for the native Reels phase.
+- Debug builds use Google test units, release builds use the real units (same IDs as MainActivity). Logcat tag: ATAds.
+- Reels / Activity / calls still run in the WebView (MainActivity) until they are converted, so they keep the old overlay ads for now.
+
+
+## Native Reels (tab 2) — NEW
+`nativeui/ReelsScreen.kt`: vertical pager (RecyclerView + PagerSnapHelper, no extra library), one shared ExoPlayer, loop, tap = pause/play,
+double tap or heart = like (same `likes` doc + `likesCount` transaction as the website), share link (`?v=ID`), mute, view counting through the Worker.
+- Ads: a native AdMob ad PAGE after every 3 reels (portrait pool in `Ads.kt`). A page is only inserted when an ad is ready, so there is never an empty black page.
+  A late ad is inserted a few pages ahead of the viewer. These ads are real pager pages, so they swipe exactly like a reel.
+- Comments: 💬 button opens a native bottom sheet (live, same `videos/{id}/comments` data, posts as your channel, +1 commentsCount). `CommentsSheet.kt`.
+- Follow / Following button next to the channel name (same `subscriptions` transaction as the website). Hidden on your own reels.
+- Not native yet (still on the website side): upload, boost / rewarded boost, comment delete / report. Activity + calls still use the WebView.
+
+
+## Native Activity tab (phase 5)
+- `nativeui/ActivityScreen.kt`: the Activity (notifications) tab is now a native list (same `notifications` collection as the website:
+  New / This week / Earlier, Follow back button, tap opens the video / channel). Real AdMob native ad rows sit inside the list
+  (one after every 5 rows, max 8) - no WebView overlay. Unread dot on the tab.
+- Post-related notifications (like / comment on a *post*) still open the website screen, because posts are not native yet.
+- Calls are still in the WebView (WebRTC + Firestore signaling in `index.html`); their ad is still the old overlay banner.
+
+## Native comment delete + report (phase 6)
+- Comments sheet: **Delete** on your own comments (and on any comment of your own video), **Report** on other people's comments.
+- **Report video**: under the description in the player; **⋮** button in Reels. Same `reports` document and reasons as the website (`ReportDialog.kt`, `Repo.report`).
+- Delete lowers `commentsCount` (allowed by the existing Firestore rules).
